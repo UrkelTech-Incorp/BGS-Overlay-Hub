@@ -25,3 +25,7 @@ Thumbs.db
 *.swp
 .idea/
 .vscode/
+
+# Python cache from the screenshot tools
+__pycache__/
+*.pyc
