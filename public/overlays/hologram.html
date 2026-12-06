@@ -1,0 +1,115 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>BGS Overlay · Hologram Dancer</title>
+<link rel="stylesheet" href="/lib/base.css"><link rel="stylesheet" href="/lib/depth.css">
+<style>
+/* Hologram Dancer (Depth pack) - a real motion-captured dancer projected as a flickering cyan hologram above a light-cone projector, camera orbits around
+   BGS / Blu-BGS Studios Aurasonic. Transparent background, sharp at 1080p and 4K
+   (options: res=1080|1440|4k, q=0.5..1, maxdpr=4, motion=reduced|full). */
+#stage{width:620px;height:560px}
+#gl{width:620px;height:420px}
+.content{position:absolute;left:50px;top:420px;width:520px;text-align:center;padding:10px 18px 12px;
+ background:linear-gradient(180deg,rgba(0,229,255,.10),rgba(0,229,255,.02));border-top:1px solid rgba(0,229,255,.55);border-bottom:1px solid rgba(0,229,255,.25);
+ -webkit-mask-image:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent);mask-image:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent)}
+.content::before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(0deg,rgba(0,229,255,.09) 0 1px,transparent 1px 4px);pointer-events:none}
+.dp-k{justify-content:center;color:#7ff6ff;text-shadow:0 0 10px #00e5ff}.dp-k .badge{margin-left:0;color:#bffaff}
+.title{margin-top:8px;font:700 26px/1.25 Orbitron,Inter;color:#e8fdff;text-shadow:0 0 14px #00e5ff,0 0 3px #00e5ff}
+.artist{font:700 18px/1.3 Rajdhani,Inter;letter-spacing:.22em;text-transform:uppercase;color:#8ff3ff;text-shadow:0 0 10px rgba(0,229,255,.8)}
+.dp-tm{margin:8px auto 0;width:380px;color:#bffaff}.dp-tm .bar{background:rgba(0,229,255,.15)}.dp-tm .bar i{background:#7ff6ff;box-shadow:0 0 10px #00e5ff}
+.content.t-out{animation:o .3s steps(4) forwards}.content.t-in{animation:i .7s steps(7)}
+@keyframes o{50%{opacity:.4;transform:translateX(-6px) skewX(12deg)}to{opacity:0;transform:scaleY(.05)}}@keyframes i{from{opacity:0;transform:scaleY(.05)}60%{opacity:.6;transform:translateX(5px) skewX(-10deg)}}
+</style></head><body>
+<div id="stage" data-w="620" data-h="560"><div class="root paused-dim">
+<canvas id="gl" class="fx"></canvas>
+<div class="content" id="content"><div class="dp-k"><span>NOW PLAYING</span><span class="badge" id="badge"></span></div>
+  <div class="title mq-box" id="title"></div>
+  <div class="artist mq-box" id="artist"></div>
+  <div class="dp-tm"><span id="cur"></span><div class="bar"><i id="sc"></i></div><span id="dur"></span></div></div>
+</div></div>
+<script src="/lib/hub.js"></script><script src="/lib/fx.js"></script>
+<script>
+const $=BGS.$;BGS.bindProgress({scale:$('sc'),cur:$('cur'),dur:$('dur')});
+BGS.on('track',(t,p,{first})=>{if(!t)return;BGS.swap($('content'),()=>{BGS.marquee($('title'),t.title);BGS.marquee($('artist'),t.artist||'');$('badge').textContent=BGS.sourceLabel(t);},{first});});
+
+BGS.start();
+</script>
+<script type="importmap">{"imports":{"three":"/vendor/three/three.module.min.js","three/addons/":"/vendor/three/addons/"}}</script>
+<script type="module">
+import { THREE, makeGL, ADD, palette, POINT_FRAG, damp } from '/lib/depth3d.js';
+import { loadAssets, Dancer, Player, hash, music } from '/lib/neon-dance.js';
+window.__fxReady = false;
+const G = makeGL(document.getElementById('gl'), 620, 420, { fov: 34 });
+const A = await loadAssets();
+const HU = { uTime: { value: 0 }, uFlick: { value: 1 }, uBeat: { value: 0 }, uGlitch: { value: 0 }, uC: { value: new THREE.Color('#00e5ff') }, uC2: { value: new THREE.Color('#ff2bd6') } };
+const holo = new THREE.ShaderMaterial({ uniforms: HU, ...ADD, vertexShader: `
+#include <common>
+#include <skinning_pars_vertex>
+uniform float uTime,uGlitch; varying vec3 vN; varying vec3 vV; varying float vY;
+void main(){
+  #include <beginnormal_vertex>
+  #include <skinbase_vertex>
+  #include <skinnormal_vertex>
+  #include <begin_vertex>
+  #include <skinning_vertex>
+  vec4 wp=modelMatrix*vec4(transformed,1.);
+  float sl=floor(wp.y*16.)+floor(uTime*14.);
+  wp.x+=uGlitch*(fract(sin(sl*12.9898)*43758.5)-.5)*.32*step(.62,fract(sin(sl*78.233)*12345.6));
+  vY=wp.y; vec4 mv=viewMatrix*wp; vN=normalize(normalMatrix*objectNormal); vV=-mv.xyz; gl_Position=projectionMatrix*mv;
+}`, fragmentShader: `
+uniform vec3 uC,uC2; uniform float uTime,uFlick,uBeat; varying vec3 vN; varying vec3 vV; varying float vY;
+void main(){ vec3 n=normalize(vN), v=normalize(vV); float fr=pow(1.-abs(dot(n,v)),2.);
+  float scan=.5+.5*sin(vY*240.);
+  float sweep=exp(-pow((fract(vY*.42-uTime*.3)-.5)*16.,2.));
+  float k=((.09+fr*1.0)*(.55+.45*scan)*uFlick + sweep*.3 + uBeat*.08);
+  vec3 c=mix(uC,uC2,fr*fr*.5)*k + vec3(.85,1.,1.)*pow(fr,5.)*.55*uFlick;
+  gl_FragColor=vec4(c,clamp(max(c.r,max(c.g,c.b)),0.,1.)); }` });
+const dancer = new Dancer(A, { outline: '#00e5ff', hat: 'fedora' });
+const hide = new Set(['core', 'halo', 'coreS', 'haloS'].map((k) => dancer.mats[k]).filter(Boolean));
+dancer.group.traverse((n) => { if (n.isMesh) { if (hide.has(n.material)) n.visible = false; else n.material = holo; n.frustumCulled = false; } });
+const rig = new THREE.Group(); rig.add(dancer.group); G.scene.add(rig);
+// projector: rotating ring disc + light cone + rising motes
+const PU = { uTime: HU.uTime, uBeat: HU.uBeat, uC: HU.uC, uPx: { value: 1 } };
+const disc = new THREE.Mesh(new THREE.CircleGeometry(1.15, 96), new THREE.ShaderMaterial({ uniforms: PU, ...ADD, side: THREE.DoubleSide, vertexShader: 'varying vec2 vP; void main(){ vP=position.xy; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: `
+uniform vec3 uC; uniform float uTime,uBeat; varying vec2 vP;
+void main(){ float r=length(vP)/1.15, a=atan(vP.y,vP.x);
+  float rings=smoothstep(.06,.0,abs(fract(r*5.)-.5)-.4); float dash=step(.45,fract(a*6./3.1416+uTime*(.6-r*.4)));
+  float k=(rings*(.35+.65*dash)*.9+exp(-r*r*9.)*.6)*(1.-smoothstep(.85,1.,r))*(.7+.5*uBeat);
+  vec3 c=uC*k; gl_FragColor=vec4(c,clamp(k,0.,1.)); }` }));
+disc.rotation.x = -Math.PI / 2; disc.position.y = 0.005; G.scene.add(disc);
+const coneG = new THREE.CylinderGeometry(1.05, 0.5, 2.5, 64, 1, true); coneG.translate(0, 1.25, 0);
+G.scene.add(new THREE.Mesh(coneG, new THREE.ShaderMaterial({ uniforms: PU, ...ADD, side: THREE.DoubleSide, vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: `
+uniform vec3 uC; uniform float uTime,uBeat; varying vec2 vUv;
+void main(){ float k=pow(1.-vUv.y,1.6)*.10*(.6+.4*sin(vUv.x*80.+uTime*2.))*(1.+uBeat*.8); vec3 c=uC*k; gl_FragColor=vec4(c,k); }` })));
+const NM = 160, mp = new Float32Array(NM * 3); for (let i = 0; i < NM; i++) { const a = Math.random() * 6.283, r = Math.random() * 0.8; mp.set([Math.cos(a) * r, Math.random() * 2.4, Math.sin(a) * r], i * 3); }
+const mg = new THREE.BufferGeometry(); mg.setAttribute('position', new THREE.BufferAttribute(mp, 3));
+G.scene.add(new THREE.Points(mg, new THREE.ShaderMaterial({ uniforms: PU, ...ADD, fragmentShader: POINT_FRAG, vertexShader: `
+uniform float uTime,uPx; uniform vec3 uC; varying vec3 vC; varying float vA;
+void main(){ vec3 p=position; p.y=mod(p.y+uTime*.35,2.4); vC=uC*1.4; vA=.5*(1.-p.y/2.4);
+ vec4 mv=modelViewMatrix*vec4(p,1.); gl_Position=projectionMatrix*mv; gl_PointSize=2.2*uPx*(4.5/-mv.z); }` })));
+const CLIPS = ['groove', 'bounce', 'twist', 'whirl', 'patch', 'lambada'];
+const pl = new Player(A, 1); let order = CLIPS.slice(), idx = -1, glitch = 0, flickT = 0;
+const next = (f) => { idx = (idx + 1) % order.length; pl.play({ clip: order[idx], map: [{ src: 0 }] }, f); };
+let lastKey = null; next(0.01);
+let hx = 0, hz = 0, beat = 0;
+BGS.onFrame((dtMs) => {
+  const dt = Math.min(0.05, dtMs / 1000), m = music(BGS), t = BGS.clock;
+  const key = BGS.track && BGS.track.key;
+  if (key !== lastKey) { const h = hash(key || ''); order = CLIPS.slice().sort((a, b) => (hash(a + h) % 997) - (hash(b + h) % 997)); idx = -1; next(lastKey === null ? 0.01 : 0.6); lastKey = key; glitch = 1; }
+  if (!m.playing) m.bpm *= 0.5;
+  pl.update(dt * (BGS.reduced ? 0.6 : 1), m, () => next(0.7));
+  const o = pl.sample()[0]; dancer.pose(o);
+  hx = damp(hx, o[0], 2, dt); hz = damp(hz, o[2], 2, dt); rig.position.set(-hx, 0, -hz);
+  beat = damp(beat, BGS.beat(), 12, dt);
+  if (!BGS.reduced && Math.random() < dt * 0.25) glitch = Math.max(glitch, 0.6);
+  glitch = Math.max(0, glitch - dt * 2.2); flickT -= dt;
+  if (!BGS.reduced && flickT < 0) flickT = 0.05 + Math.random() * (Math.random() < 0.1 ? 0.04 : 2.5);
+  HU.uFlick.value = BGS.reduced ? 1 : (flickT < 0.06 ? 0.45 : 1) * (0.92 + 0.08 * Math.sin(t * 60));
+  HU.uGlitch.value = BGS.reduced ? 0 : glitch; HU.uBeat.value = beat; HU.uTime.value = t;
+  HU.uC.value.copy(palette('c1', '#00e5ff')).lerp(new THREE.Color('#00e5ff'), 0.55); HU.uC2.value.copy(palette('c2', '#ff2bd6'));
+  PU.uPx.value = G.renderer.getPixelRatio();
+  const ang = Math.sin(t * 0.21) * 0.75 * (BGS.reduced ? 0.3 : 1);
+  G.camera.position.set(Math.sin(ang) * 4.7, 1.35 + Math.sin(t * 0.17) * 0.12, Math.cos(ang) * 4.7);
+  G.camera.lookAt(0, 0.92, 0);
+  G.render();
+  window.__fxReady = true;
+});
+</script>
+</body></html>

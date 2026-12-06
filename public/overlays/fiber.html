@@ -1,0 +1,92 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>BGS Overlay · Fiber Vortex</title>
+<link rel="stylesheet" href="/lib/base.css"><link rel="stylesheet" href="/lib/depth.css">
+<style>
+/* Fiber Vortex (Depth pack) - hourglass of beaded light strings with light packets flowing down (ref pin.it/2b4tvfDaX)
+   BGS / Blu-BGS Studios Aurasonic. Transparent background, sharp at 1080p and 4K
+   (options: res=1080|1440|4k, q=0.5..1, maxdpr=4, motion=reduced|full). */
+#stage{width:560px;height:640px}
+#gl{width:560px;height:470px}
+.content{position:absolute;left:40px;top:468px;width:480px;text-align:center}
+.dp-k{justify-content:center;color:var(--c1);text-shadow:0 0 12px rgba(var(--c1-rgb),.9)}
+.dp-k .badge{margin-left:0;color:rgba(var(--plat-rgb),.8)}
+.title{margin-top:10px;font:800 30px/1.25 Orbitron,Inter;color:#fff;text-shadow:0 0 22px rgba(var(--c1-rgb),.85),0 0 4px rgba(var(--c2-rgb),.9),0 2px 6px #000}
+.artist{margin-top:2px;font:700 20px/1.3 Rajdhani,Inter;letter-spacing:.2em;text-transform:uppercase;color:rgba(var(--c2-rgb),1);filter:brightness(1.35);text-shadow:0 0 12px rgba(var(--c2-rgb),.8),0 1px 4px #000}
+.dp-tm{margin:14px auto 0;width:400px;color:rgba(var(--plat-rgb),.8)}
+.dp-tm .bar i{background:linear-gradient(90deg,var(--c1),var(--c2),var(--c3));box-shadow:0 0 10px var(--c1)}
+.dp-brand{margin-top:12px;color:var(--plat)}
+.content.t-out{animation:o .35s forwards}.content.t-in{animation:i .9s var(--ease)}
+@keyframes o{to{opacity:0;transform:translateY(-30px) scale(.9);filter:blur(6px)}}@keyframes i{from{opacity:0;transform:translateY(30px) scale(.9);filter:blur(6px)}}
+</style></head><body>
+<div id="stage" data-w="560" data-h="640"><div class="root paused-dim">
+<canvas id="gl" class="fx"></canvas>
+<div class="content" id="content"><div class="dp-k"><span>NOW PLAYING</span><span class="badge" id="badge"></span></div>
+  <div class="title mq-box" id="title"></div>
+  <div class="artist mq-box" id="artist"></div>
+  <div class="dp-tm"><span id="cur"></span><div class="bar"><i id="sc"></i></div><span id="dur"></span></div><div class="dp-brand">BGS · Aurasonic</div></div>
+</div></div>
+<script src="/lib/hub.js"></script><script src="/lib/fx.js"></script>
+<script>
+const $=BGS.$;BGS.bindProgress({scale:$('sc'),cur:$('cur'),dur:$('dur')});
+BGS.on('track',(t,p,{first})=>{if(!t)return;BGS.swap($('content'),()=>{BGS.marquee($('title'),t.title);BGS.marquee($('artist'),t.artist||'');$('badge').textContent=BGS.sourceLabel(t);},{first});});
+
+BGS.start();
+</script>
+<script type="importmap">{"imports":{"three":"/vendor/three/three.module.min.js","three/addons/":"/vendor/three/addons/"}}</script>
+<script type="module">
+import { THREE, makeGL, ADD, palette, POINT_FRAG, damp } from '/lib/depth3d.js';
+const G = makeGL(document.getElementById('gl'), 560, 470, { fov: 40 });
+const STR = 110, BEAD = 80, WAIST = 0.68;
+const U = { uTime: { value: 0 }, uBeat: { value: 0 }, uPx: { value: 1 }, uLvl: { value: 0 }, c1: { value: palette('c1') }, c2: { value: palette('c2') }, c3: { value: palette('c3') } };
+const d = new Float32Array(STR * BEAD * 3);
+for (let s = 0, i = 0; s < STR; s++) for (let b = 0; b < BEAD; b++, i++) { d[i * 3] = (s / STR) * Math.PI * 2; d[i * 3 + 1] = b / (BEAD - 1); d[i * 3 + 2] = Math.random(); }
+const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(STR * BEAD * 3), 3)); g.setAttribute('aD', new THREE.BufferAttribute(d, 3));
+const strands = new THREE.Points(g, new THREE.ShaderMaterial({ uniforms: U, ...ADD, fragmentShader: POINT_FRAG, vertexShader: `
+uniform float uTime,uBeat,uPx,uLvl; uniform vec3 c1,c2,c3; attribute vec3 aD; varying vec3 vC; varying float vA;
+void main(){ float t=aD.y, w=${WAIST};
+  float r = t<w ? 0.17+1.62*pow(1.-t/w,1.7) : 0.17+0.95*pow((t-w)/(1.-w),1.35);
+  r *= 1.0+0.06*uBeat*smoothstep(.2,.0,abs(t-w));
+  float ang = aD.x + uTime*0.22 + t*2.6;
+  vec3 p = vec3(cos(ang)*r, 1.45-2.7*t, sin(ang)*r);
+  float pk = pow(fract(t*2.2 - uTime*0.55 + aD.z*0.0 + floor(aD.x*2.6)*0.37),14.);
+  float waist = smoothstep(.14,.0,abs(t-w));
+  vC = mix(mix(c1,c2,smoothstep(0.,w,t)), c3, smoothstep(w,1.,t)); vC = vC * 1.35 + vec3(1.,.9,.8)*pk*.8;
+  vA = (0.55 + 2.2*pk + waist*(0.8+1.6*uBeat)) * (0.4+0.6*smoothstep(-1.6,1.6,p.z)) * (0.85+0.4*uLvl);
+  vec4 mv = modelViewMatrix*vec4(p,1.); gl_Position = projectionMatrix*mv;
+  gl_PointSize = (2.6+3.6*pk+waist*1.8)*uPx*(5.4/-mv.z);
+}` }));
+G.scene.add(strands);
+// bokeh: big soft out-of-focus lights at different depths (parallax)
+const NB = 150, bp = new Float32Array(NB * 3), br = new Float32Array(NB * 3);
+for (let i = 0; i < NB; i++) { bp.set([(Math.random() - .5) * 7, (Math.random() - .5) * 6, -4 + Math.random() * 5.5], i * 3); br.set([Math.random(), Math.random(), Math.random()], i * 3); }
+const bg = new THREE.BufferGeometry(); bg.setAttribute('position', new THREE.BufferAttribute(bp, 3)); bg.setAttribute('aR', new THREE.BufferAttribute(br, 3));
+const bokeh = new THREE.Points(bg, new THREE.ShaderMaterial({ uniforms: U, ...ADD, fragmentShader: POINT_FRAG, vertexShader: `
+uniform float uTime,uBeat,uPx; uniform vec3 c1,c2,c3; attribute vec3 aR; varying vec3 vC; varying float vA;
+void main(){ vec3 p=position; p.y=mod(p.y+uTime*(0.08+aR.x*0.12)+3.,6.)-3.; p.x+=sin(uTime*.3+aR.y*6.)*.15;
+  vC = aR.z<.33?c1:aR.z<.66?c2:c3; vC=mix(vC,vec3(1,.8,.5),.25);
+  float edge = smoothstep(3.,2.2,abs(p.y))*smoothstep(3.6,2.6,abs(p.x));
+  vA = (0.10+0.12*aR.x+0.18*uBeat*aR.y)*edge*(0.6+0.4*sin(uTime*1.3+aR.x*20.));
+  vec4 mv=modelViewMatrix*vec4(p,1.); gl_Position=projectionMatrix*mv; gl_PointSize=(8.+26.*aR.y)*uPx*(4./-mv.z); }` }));
+G.scene.add(bokeh);
+// two glowing rings at the waist and the foot
+for (const [y, rr, k] of [[1.45 - 2.7 * WAIST, 0.2, 1.6], [-1.25, 1.12, 1.0]]) {
+  const n = 260, rp = new Float32Array(n * 3), ra = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2; rp.set([Math.cos(a) * rr, y, Math.sin(a) * rr], i * 3); ra.set([k, i / n, 0], i * 3); }
+  const rg = new THREE.BufferGeometry(); rg.setAttribute('position', new THREE.BufferAttribute(rp, 3)); rg.setAttribute('aR', new THREE.BufferAttribute(ra, 3));
+  G.scene.add(new THREE.Points(rg, new THREE.ShaderMaterial({ uniforms: U, ...ADD, fragmentShader: POINT_FRAG, vertexShader: `
+uniform float uTime,uBeat,uPx; uniform vec3 c3; attribute vec3 aR; varying vec3 vC; varying float vA;
+void main(){ vC = mix(c3, vec3(1.), .35); vA = aR.x*(0.45+0.9*uBeat)*(0.6+0.4*sin(aR.y*62.8+uTime*4.));
+  vec4 mv=modelViewMatrix*vec4(position,1.); gl_Position=projectionMatrix*mv; gl_PointSize=(2.6+2.*uBeat)*uPx*(5./-mv.z); }` })));
+}
+let beat = 0;
+BGS.onFrame((dt) => {
+  const t = BGS.clock; beat = damp(beat, BGS.beat(), 14, dt / 1000);
+  U.uTime.value = t; U.uBeat.value = beat; U.uLvl.value = BGS.audio.level || 0; U.uPx.value = G.renderer.getPixelRatio();
+  U.c1.value.copy(palette('c1')); U.c2.value.copy(palette('c2')); U.c3.value.copy(palette('c3'));
+  const sway = BGS.reduced ? 0.25 : 1;
+  G.camera.position.set(Math.sin(t * 0.31) * 1.1 * sway, 0.3 + Math.sin(t * 0.23) * 0.25 * sway, 6.3);
+  G.camera.lookAt(0, 0.3, 0);
+  G.render();
+});
+window.__fxReady = true;
+</script>
+</body></html>

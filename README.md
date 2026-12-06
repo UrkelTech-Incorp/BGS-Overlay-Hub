@@ -1,0 +1,195 @@
+# BGS Overlay Hub
+**BGS || Aurasonic || Visual Core** · Blu-BGS Studios
+
+Your own "now playing" overlays for OBS, replacing the third-party music.omegadev.xyz one.
+28 styles (the original 15 plus the 13-style **Depth pack** of 3D overlays), all transparent, all reading the same live song info. The song can come from:
+
+| # | Source | How it works |
+|---|--------|--------------|
+| 1 | **Aurasonic phone app** (Android) | Phone sends song + artwork + beat over your Wi-Fi |
+| 2 | **Last.fm** | You enter your username + API key |
+| 3 | **Spotify** | You enter your Client ID once and sign in (PKCE, no secret) |
+| 4 | **SoundCloud in your browser** | Chrome / Edge / Firefox report it to the Windows media session |
+| 5 | **Windows media session** | AIMP (with its Windows media plugin), Spotify desktop app, VLC, foobar2000, browsers … anything that shows in the Windows volume/media pop-up |
+
+If more than one is playing, the one higher in your **Source order** wins (default: phone → Windows media → Spotify → Last.fm). You can change the order or pin one source on the settings page.
+
+---
+
+## 1. Install (2 minutes, Windows 10 / 11)
+
+1. Unzip **BGS-Overlay-Hub.zip** anywhere, for example `C:\BGS-Overlay-Hub`.
+2. Double-click **start.bat**.
+   - If Node.js is not installed, it downloads a portable copy once (about 30 MB) into the `runtime` folder. Nothing is installed system-wide, no admin needed.
+3. A browser tab opens at **http://localhost:7788/** (the settings page). Keep the black window open while you stream.
+4. Windows Firewall may ask about "Node.js". Click **Allow on private networks** (needed only so your phone can connect).
+
+Want to see everything moving without playing music? Double-click **start-demo.bat** (cycles SAMPLE songs).
+
+On the settings page press **Send a sample song** to light up every overlay.
+
+## 2. Add an overlay to OBS
+
+1. In OBS: **Sources → + → Browser**.
+2. **URL**: copy it from the settings page (Copy button), for example `http://localhost:7788/overlay/card`
+3. **Width / Height**: use the size shown under the overlay (card = 640 × 240, ticker = 1920 × 72 …). Any size works because the overlay scales to fit, but keep the same shape.
+4. **Frame rate**: 30 (or 60 for the smoothest waveforms).
+5. Leave **Custom CSS** empty (the page is already transparent).
+6. **Turn OFF "Shutdown source when not visible"** and leave "Refresh browser when scene becomes active" off. This keeps the overlay connected so it does not replay its intro every time you switch scenes.
+7. Click OK, then move/resize it in your scene.
+
+### The original 15 overlays
+
+| Style | URL | OBS size |
+|---|---|---|
+| Neon Card | `/overlay/card` | 640 × 240 |
+| Chrome Glass | `/overlay/chrome` | 760 × 220 |
+| Vinyl Spin | `/overlay/vinyl` | 820 × 340 |
+| Spectrum Bar | `/overlay/spectrum` | 1180 × 200 |
+| Cyber Glitch | `/overlay/glitch` | 780 × 240 |
+| Minimal Lower-Third | `/overlay/minimal` | 960 × 160 |
+| Aurasonic Pulse | `/overlay/pulse` | 620 × 620 |
+| Ticker | `/overlay/ticker` | 1920 × 72 |
+| Paint Splash | `/overlay/splash` | 960 × 340 |
+| Neon Waveform | `/overlay/waveform` | 960 × 340 |
+| Liquid Drip | `/overlay/drip` | 900 × 270 |
+| Hex Tunnel | `/overlay/hex` | 800 × 300 |
+| Warp Burst | `/overlay/warp` | 860 × 300 |
+| Neon Suit | `/overlay/suit` | 1020 × 400 |
+| Electric Duo | `/overlay/duo` | 1140 × 400 |
+
+(all start with `http://localhost:7788`)
+
+**Neon Suit and Electric Duo are real 3D dancers.** Each one is a rigged 3D human (suit, tie, hat, belt and shoes) rendered as an LED-suit performer: dark body, white-core neon contour tubes with coloured bloom, a glowing tie/hat band/belt and soles, and a glossy floor reflection. They dance with **real motion capture** of real dancers, not keyframed animation:
+- **Neon Suit**: the lead (album-art colour) and two orange backup dancers (one mirrored). They rotate through grooves, bounce, the Twist, the Cabbage Patch, a whirl and a lambada.
+- **Electric Duo**: two cowboy-hat dancers (album-art colours). They switch between **real salsa partner work** (two dancers captured together; their hands lock together when the capture shows a hold) and in-unison grooves holding hands.
+- The dance speed follows the song's tempo and lands on the beat: the phone's real beat, or the simulated tempo otherwise. Every new song gets its own routine order and an LED power-on sweep.
+- They need OBS's **Enable Browser Source Hardware Acceleration** (OBS → Settings → Advanced → Sources; it is on by default). Extra options for these two: `dpr=1` (lighter on the GPU; the default caps at 1.5), `bloom=0.5` (less glow), and `lasers=0` (Duo only: no laser beams).
+- Preview videos: `screenshots/dance-suit.mp4` and `screenshots/dance-duo.mp4`.
+
+### Depth pack: 13 new 3D overlays
+
+Real depth, perspective and parallax (three.js WebGL shaders, CSS 3D and canvas particles). Every one is transparent, follows the album-art colours, moves with the beat (the phone's real beat, or a simulated tempo), and stays sharp at 1080p and 4K. All URLs start with `http://localhost:7788`.
+
+| Style | What it looks like | OBS URL | OBS size |
+|---|---|---|---|
+| Fiber Vortex | 3D hourglass of beaded light strings; light packets pour down it while bokeh drifts past | `/overlay/fiber` | 560 × 640 |
+| Ember Smoke | Rainbow volumetric smoke curls off a smouldering ember ring around the cover, with 3D sparks | `/overlay/ember` | 1100 × 320 |
+| Holo Cube | CSS-3D cube wrapped in the cover turns a quarter every bar, next to an extruded 3D title | `/overlay/cube` | 780 × 300 |
+| Pixel Cloud | The cover rebuilt as a 12,000-point 3D cloud; ripples on the beat, flies apart on a new song | `/overlay/cloud` | 960 × 420 |
+| Hologram Dancer | A real motion-captured dancer as a flickering cyan hologram over a light-cone projector | `/overlay/hologram` | 620 × 560 |
+| Shadow Dance | Three real motion-captured dancers as black silhouettes on a beat-flashing neon panel | `/overlay/shadow` | 1280 × 340 |
+| Bass City | 3D neon city whose buildings are the spectrum, scrolling back like a waterfall | `/overlay/city` | 1100 × 420 |
+| Planet Orbit | The cover wrapped on a lit 3D planet with a spectrum-reactive particle ring and a moon | `/overlay/orbit` | 640 × 640 |
+| LED Marquee | Tilted 3D dot-matrix LED sign in a chrome bezel; the title scrolls over an LED spectrum | `/overlay/led` | 1280 × 250 |
+| Liquid Metal | Raymarched chrome blob that melts and splits with the bass, next to chrome lettering | `/overlay/metal` | 880 × 340 |
+| Aurora Veil | Layered northern-light curtains with parallax depth over a wide, calm title banner | `/overlay/aurora` | 1600 × 260 |
+| Prism Shards | The cover shattered into floating glass shards with iridescent edges; re-forms on new songs | `/overlay/shards` | 900 × 420 |
+| Cover Flow 3D | 3D shelf of your last songs with mirror reflections; the new cover swings in from the right | `/overlay/flow` | 1100 × 380 |
+
+Previews: `previews/new-styles-contact-sheet.png` (all 13 on one sheet) and `previews/1080p/<style>.png` (each one rendered at 1920 × 1080 with a transparent background).
+
+Tips for the Depth pack:
+- **4K:** set the OBS browser source to the size above times 2 (or any size with the same shape). The canvases follow the source size and your display scaling automatically. If the source is small but you scale it up in the scene, add `res=4k` (or `res=1440`) so it is drawn at that resolution.
+- **Lighter on the GPU:** add `q=0.75` (or `q=0.5`) to draw at a lower internal resolution, or `maxdpr=2` to cap it. Ember Smoke, Liquid Metal and Aurora Veil already draw their soft shaders below full resolution.
+- **Calmer motion:** `motion=reduced` slows camera moves, turns off flicker, glitches and flashes, and damps the beat effects. With no setting it follows Windows' "Show animations" / reduce-motion setting; `motion=full` forces full motion.
+- Hologram Dancer and Shadow Dance use the same CC0 3D model and CMU motion capture as Neon Suit (credits below), so they need OBS's browser-source hardware acceleration (on by default).
+- Cover Flow 3D builds its shelf from the songs played while the overlay is open. Until then the empty slots show neon BGS placeholders.
+
+### Options you can add to any overlay URL
+Add `?` for the first option and `&` between more:
+
+- `theme=bgs` (Savage Red / Electric Blue / Psychedelic Purple / Platinum) or `theme=aurasonic` (cyan / violet / magenta)
+- `colors=art` (colours pulled from the album art, default) or `colors=theme` (always the theme colours)
+- `scale=1.25` make it bigger or smaller, `pos=bl` anchor in the source (`tl tr bl br top bottom left right center`)
+- `beat=off` turn off the beat pulse, `speed=0.7` slower animation
+- `pause=0` never hide when paused (default hides 8 seconds after you pause), `badge=0` hide the "via AIMP" label
+- `bg=checker` / `bg=dark` shows a backdrop for previewing in a normal browser (never use in OBS)
+- Depth pack only: `res=1080|1440|4k`, `q=0.5..1`, `maxdpr=4`, `motion=reduced|full` (see above)
+
+Example: `http://localhost:7788/overlay/spectrum?theme=aurasonic&colors=theme&scale=0.8`
+
+## 3. AIMP (and other desktop players)
+
+AIMP needs to talk to the Windows media controls:
+
+1. Install AIMP's **"Windows 10 Media Control"** plugin (v2.0.4 or newer, from the AIMP add-ons page at aimp.ru): AIMP → **Settings → Plugins → install**, pick the downloaded plugin file, restart AIMP.
+2. In AIMP open **Settings → Player → Hotkeys** and tick **"Suspend global hotkeys"** (AIMP otherwise grabs the media keys before Windows sees them, and the plugin goes quiet).
+3. Play a song. When you press a media key or open the Windows volume pop-up, AIMP should appear there. If it does, the hub sees it too.
+4. Newer AIMP versions may already have Windows media integration built in. If AIMP already shows in the Windows media pop-up without the plugin, skip step 1.
+
+The settings page shows **Windows media: Running · AIMP (Playing)** when it works.
+
+**SoundCloud in the browser, Spotify app, VLC, foobar2000, etc.** need no setup. Chrome, Edge and Firefox report the playing tab to Windows automatically. If a background tab or Discord confuses it, put its app name in **Hide these Windows apps** (for example `discord`).
+
+## 4. Phone (Aurasonic, Android)
+
+1. Phone and PC on the same Wi-Fi.
+2. On the settings page, scroll to **Aurasonic phone** and copy the address, like `192.168.1.23:7788`.
+3. Open **Aurasonic Link** on the phone, type that address, tap connect. (This hub speaks the same protocol as the old visualizer on port 7777, so the app needs no changes. Just use port **7788**.)
+4. Play SoundCloud (or anything) on the phone. The settings page shows **Aurasonic phone: Phone connected** and the song appears. The phone also sends the real beat, so beat pulses and spectrum bars follow the music on your phone.
+
+If it will not connect, check the Windows Firewall prompt (allow Node.js on private networks) and that you typed the address of the Wi-Fi adapter, not a virtual one.
+
+## 5. Last.fm
+
+1. Make a free API key at https://www.last.fm/api/account/create (any name; callback URL can be blank).
+2. Settings page → **Last.fm**: enter your username and the API key → **Save & turn on**.
+3. Make sure your player scrobbles to Last.fm (AIMP, Spotify, foobar2000 and most phone apps can).
+
+Last.fm reports "now playing" with a delay of a few seconds and has no exact position, so the progress bar is estimated.
+
+## 6. Spotify
+
+1. Go to https://developer.spotify.com/dashboard → **Create app**.
+2. Add this exact **Redirect URI**: `http://127.0.0.1:7788/spotify/callback` (it must be 127.0.0.1, not localhost). Tick **Web API**.
+3. Copy the app's **Client ID**, paste it on the settings page under **Spotify**, click **Connect Spotify**, and approve.
+4. Open the settings page as `http://localhost:7788` on the PC itself (the sign-in only works from the PC running the hub).
+
+Spotify's own rules: the app owner may need Premium, and you must add your account under **User Management** in the Spotify dashboard while the app is in development mode.
+
+## Privacy & safety
+
+- Everything runs on your PC. Nothing is uploaded anywhere. The hub only calls Last.fm / Spotify when you turn them on.
+- Settings can only be changed from the PC running the hub (not from your phone or another device). Overlays and your phone can connect over the LAN.
+- Your Last.fm key and Spotify sign-in are stored in the `data` folder next to the app. Don't share that folder. To stay off the Wi-Fi entirely, start with `start.bat --local-only` (phone then can't connect).
+
+## Troubleshooting
+
+| Symptom | Fix |
+|---|---|
+| OBS source stays blank | Open the same URL in a normal browser with `?bg=checker`. If it works there, set the OBS source size to the table above and make sure the hub window is open. |
+| Overlay replays intro on every scene switch | Turn OFF "Shutdown source when not visible". |
+| Nothing shows while music plays | Settings page → "Now playing" box. Check each source's status dot; the Windows media dot should say Running. For AIMP see section 3. |
+| Wrong source wins | Reorder **Source order** or pin one source. |
+| Port 7788 in use | `start.bat --port 7790` (then use 7790 in URLs and the phone). |
+| Text too long | Long titles scroll automatically. |
+
+## For developers
+
+```
+npm install        # only needed if you re-download the source (ws is bundled in the zip)
+npm test           # 43 tests: selection, normalization, WebSocket broadcast, Last.fm/Spotify parsing (mocked HTTP), Windows media parsing, mocap/model/three.js bundle, Depth-pack pages (registered, local-only assets)
+npm run demo       # sample songs, no Windows needed
+python3 tools/shoot.py && python3 tools/post_shots.py   # regenerate screenshots (needs Playwright + Chrome)
+python3 tools/record_dance.py suit duo --secs 9          # render screenshots/dance-*.mp4 (virtual clock, 30 fps)
+python3 tools/mocap/bake.py /path/to/cmu-bvh             # re-bake public/mocap/clips.json from CMU BVH files
+```
+Layout: `src/` hub (Node, only dependency `ws`), `windows/smtc.ps1` Windows media reader (Windows PowerShell 5.1), `public/overlays/*.html` the 28 overlays, `public/lib/hub.js` shared runtime (WebSocket, colour extraction, simulated/real audio, marquee, transitions). The Depth pack adds `public/lib/fx.js` (resolution / devicePixelRatio scaling, reduced motion, song history), `public/lib/depth3d.js` (three.js helpers: transparent renderer, additive blending that keeps OBS alpha, album-art textures, noise) and `public/lib/depth.css`. `public/lib/neon-dance.js` is the 3D dance engine: it retargets the mocap onto the rig (bone-direction retargeting, pelvis and chest frames, two-bone IK for joined hands), plays the dance with beat time-warp and crossfades, and renders the neon look (inverted-hull contour, fresnel rim, UnrealBloom, mirrored floor reflection). three.js r170 is bundled in `public/vendor/three` (MIT), so nothing loads from the internet.
+
+**Honesty note:** the 3D dancers and the 13 Depth-pack styles were rendered and checked here with a software GPU (SwiftShader) in headless Chrome, not on a real graphics card or inside OBS. They are built for 60 fps on a mid-range PC (3 dancers, a few hundred draw calls, bloom at ≤1.5× pixel ratio). If OBS stutters, add `dpr=1&bloom=0.5`. The Windows-media reader (`windows/smtc.ps1`) and the Windows batch scripts could only be tested here with a mock, not on a real Windows PC. The "Spotify" and "Last.fm" steps were tested against mocked servers only. Use the **Send a sample song** button first to confirm OBS is wired, then check each source's status dot on the settings page.
+
+Style credits: Paint Splash, Neon Waveform, Liquid Drip, Hex Tunnel, Warp Burst, Neon Suit and Electric Duo are inspired by the reference images Tee supplied (see `refs/`). Neon Suit is from pin.it/6VRgFpmWa (a video, saved as `refs/pin-6.mp4`: LED fedora / suit performer with orange backup dancers). Electric Duo is from pin.it/3wHv3CtnK (a video, saved as `refs/pin-7.mp4`: two neon cowboy-hat dancers holding hands). Depth pack: Fiber Vortex is inspired by pin.it/2b4tvfDaX (`refs/pin-4.jpg`, the light-string funnel) and Ember Smoke by pin.it/6mYZR87bO (`refs/pin-2.jpg`, the rainbow smoke off a match); Hologram Dancer and Shadow Dance take the real-dancer idea from the two dancer videos. The other ten are new designs in the same neon, video-like spirit. Fonts: Inter, Michroma, JetBrains Mono, Orbitron, Rajdhani (open fonts, bundled).
+
+### 3D model and motion-capture credits
+- **Dancer model:** "Business Man" by **Quaternius**, public domain **CC0 1.0** (https://poly.pizza/m/JFrLIKqvCH, file `public/models/business-man.glb`, unmodified). The hats, belt, buckle, soles, cuffs and lapel strips are generated in code.
+- **Motion capture:** **CMU Graphics Lab Motion Capture Database**, http://mocap.cs.cmu.edu, using the BVH conversion by B. Hahne (cgspeed) as mirrored at github.com/una-dinosauria/cmu-mocap. CMU places no restrictions on use: the data is free for research and commercial use. As CMU requests: *"The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217."* Clips used (baked to `public/mocap/clips.json` by `tools/mocap/bake.py`):
+  - 15_04, dance section (groove) and "the Twist" and "the Cabbage Patch"
+  - 15_05, dance section (bounce)
+  - 55_01, dance with a whirl
+  - 55_02, lambada
+  - 60_01–03 + 61_01–03, salsa: two partners captured together
+- **three.js** r170 (MIT), bundled in `public/vendor/three`.
+
+### License
+All rights reserved, Blu-BGS Studios. The third-party model, motion-capture data, three.js and fonts keep the licenses listed in the credits above.

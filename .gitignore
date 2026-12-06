@@ -1,0 +1,27 @@
+# Dependencies and the portable Node.js copy start.bat may download
+node_modules/
+runtime/
+
+# Logs
+*.log
+logs/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Secrets and local settings (Last.fm API key, Spotify tokens / Client ID live here)
+.env
+.env.*
+!.env.example
+data/
+!data/.gitkeep
+
+# Packed releases
+*.zip
+
+# OS / editor junk
+.DS_Store
+Thumbs.db
+*.swp
+.idea/
+.vscode/

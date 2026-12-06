@@ -1,0 +1,66 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>BGS Overlay · Aurora Veil</title>
+<link rel="stylesheet" href="/lib/base.css"><link rel="stylesheet" href="/lib/depth.css">
+<style>
+/* Aurora Veil (Depth pack) - layered northern-light curtains with parallax depth that brighten with the spectrum, over a wide, calm title banner
+   BGS / Blu-BGS Studios Aurasonic. Transparent background, sharp at 1080p and 4K
+   (options: res=1080|1440|4k, q=0.5..1, maxdpr=4, motion=reduced|full). */
+#stage{width:1600px;height:260px}
+#gl{width:1600px;height:260px}
+.content{position:absolute;left:300px;top:132px;width:1000px;text-align:center}
+.dp-k{justify-content:center;color:rgba(var(--plat-rgb),.9);font-family:Michroma;letter-spacing:.5em}.dp-k .badge{margin-left:0;color:var(--c1)}
+.title{margin-top:10px;font:400 30px/1.3 Michroma,Inter;letter-spacing:.08em;color:#fff;text-shadow:0 0 18px rgba(var(--c1-rgb),.7),0 0 40px rgba(var(--c2-rgb),.4),0 2px 6px #000}
+.artist{font:600 15px/1.5 Inter;letter-spacing:.42em;text-transform:uppercase;color:rgba(var(--plat-rgb),.85);text-shadow:0 1px 5px #000}
+.dp-tm{margin:10px auto 0;width:760px;color:rgba(var(--plat-rgb),.75)}.dp-tm .bar{height:1px;background:rgba(255,255,255,.25);overflow:visible}.dp-tm .bar i{height:3px;margin-top:-1px;background:linear-gradient(90deg,transparent,var(--c1),var(--c2));box-shadow:0 0 10px var(--c1)}
+.content.t-out{animation:o .5s forwards}.content.t-in{animation:i 1.4s var(--ease)}
+@keyframes o{to{opacity:0;letter-spacing:.2em}}@keyframes i{from{opacity:0;filter:blur(8px)}}
+</style></head><body>
+<div id="stage" data-w="1600" data-h="260"><div class="root paused-dim">
+<canvas id="gl" class="fx"></canvas>
+<div class="content" id="content"><div class="dp-k"><span>NOW PLAYING</span><span class="badge" id="badge"></span></div>
+  <div class="title mq-box" id="title"></div>
+  <div class="artist mq-box" id="artist"></div>
+  <div class="dp-tm"><span id="cur"></span><div class="bar"><i id="sc"></i></div><span id="dur"></span></div></div>
+</div></div>
+<script src="/lib/hub.js"></script><script src="/lib/fx.js"></script>
+<script>
+const $=BGS.$;BGS.bindProgress({scale:$('sc'),cur:$('cur'),dur:$('dur')});
+BGS.on('track',(t,p,{first})=>{if(!t)return;BGS.swap($('content'),()=>{BGS.marquee($('title'),t.title);BGS.marquee($('artist'),t.artist||'');$('badge').textContent=BGS.sourceLabel(t);},{first});});
+
+BGS.start();
+</script>
+<script type="importmap">{"imports":{"three":"/vendor/three/three.module.min.js","three/addons/":"/vendor/three/addons/"}}</script>
+<script type="module">
+import { THREE, makeGL, quad, palette, NOISE, damp } from '/lib/depth3d.js';
+const G = makeGL(document.getElementById('gl'), 1600, 260, { ortho: true, quality: 0.5, aa: false });
+const U = { uTime: { value: 0 }, uBeat: { value: 0 }, uBars: { value: new Float32Array(24) }, c1: { value: palette('c1') }, c2: { value: palette('c2') }, c3: { value: palette('c3') } };
+G.scene.add(quad(NOISE + `
+uniform float uTime,uBeat; uniform float uBars[24]; uniform vec3 c1,c2,c3; varying vec2 vUv;
+float bar(float x){ float f=clamp(x,0.,1.)*23.; int i=int(floor(f)); int j=min(i+1,23); return mix(uBars[i],uBars[j],fract(f)); }
+void main(){ vec2 uv=vUv; float asp=6.15; vec3 acc=vec3(0.); float t=uTime;
+  for(int i=0;i<4;i++){ float fi=float(i); float dep=1.+fi*.7;
+    float x=uv.x*asp/dep+t*.035*(1.+fi*.4)+fi*3.7;
+    float curve=.60-fi*.06+.10*sin(x*1.15+t*.22+fi*1.7)+.16*(fbm(vec2(x*.7,t*.07+fi*4.))-.5);
+    float dy=uv.y-curve;
+    float body=dy>0.?exp(-dy*(3.2+fi*1.2)):exp(dy*26.);
+    float rays=.35+.65*fbm(vec2(x*16.+fi*9.,uv.y*1.5-t*.12));
+    float b=bar(uv.x+fi*.07);
+    float k=body*rays*(1.5/dep)*(.6+.9*b+.35*uBeat);
+    vec3 c=mix(c1,c2,smoothstep(0.,.22,dy)); c=mix(c,c3,smoothstep(.18,.45,dy));
+    acc+=c*k; }
+  float st=step(.996,h21(floor(uv*vec2(800.,130.))))*(.5+.5*sin(t*3.+uv.x*400.))*smoothstep(.55,.9,uv.y)*.6;
+  acc+=vec3(st);
+  float fade=smoothstep(0.,.18,uv.x)*smoothstep(1.,.82,uv.x)*smoothstep(1.,.88,uv.y)*smoothstep(.18,.45,uv.y);
+  acc*=fade;
+  float a=clamp(max(acc.r,max(acc.g,acc.b))*.95,0.,.95);
+  gl_FragColor=vec4(acc,a); }`, U));
+let beat = 0;
+BGS.onFrame((dtMs) => {
+  const dt = dtMs / 1000;
+  for (let i = 0; i < 24; i++) U.uBars.value[i] = (BGS.bars[1 + Math.floor(i * 1.8)] || 0) * (BGS.reduced ? 0.4 : 1);
+  beat = damp(beat, BGS.beat(), 8, dt); U.uBeat.value = beat; U.uTime.value = BGS.clock;
+  U.c1.value.copy(palette('c1')); U.c2.value.copy(palette('c2')); U.c3.value.copy(palette('c3'));
+  G.render();
+});
+window.__fxReady = true;
+</script>
+</body></html>

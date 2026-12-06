@@ -1,0 +1,78 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>BGS Overlay · Liquid Metal</title>
+<link rel="stylesheet" href="/lib/base.css"><link rel="stylesheet" href="/lib/depth.css">
+<style>
+/* Liquid Metal (Depth pack) - a raymarched chrome blob that melts and splits with the bass, reflecting a neon studio, next to chrome lettering
+   BGS / Blu-BGS Studios Aurasonic. Transparent background, sharp at 1080p and 4K
+   (options: res=1080|1440|4k, q=0.5..1, maxdpr=4, motion=reduced|full). */
+#stage{width:880px;height:340px}
+#gl{width:340px;height:340px}
+.content{position:absolute;left:350px;top:88px;width:500px}
+.dp-k{color:var(--c1);text-shadow:0 0 10px rgba(var(--c1-rgb),.9)}.dp-k .badge{color:var(--plat)}
+.title{margin-top:10px;font:400 32px/1.3 Michroma,Inter;filter:drop-shadow(0 2px 0 rgba(0,0,0,.65)) drop-shadow(0 0 10px rgba(var(--c1-rgb),.55))}
+.title .mq-in{background:linear-gradient(180deg,#ffffff 0%,#e4e9f2 38%,#5d6680 52%,#f6f8ff 68%,#a3adc4 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.artist{margin-top:2px;font:700 21px/1.35 Rajdhani,Inter;letter-spacing:.2em;text-transform:uppercase;color:var(--c2);filter:brightness(1.4);text-shadow:0 0 10px rgba(var(--c2-rgb),.7),0 1px 4px #000}
+.dp-tm{margin-top:14px;color:rgba(var(--plat-rgb),.85);text-shadow:0 1px 3px #000}
+.dp-tm .bar{height:8px;border-radius:4px;background:linear-gradient(180deg,#1a1d24,#3a3f4b);box-shadow:inset 0 1px 2px #000}
+.dp-tm .bar i{border-radius:4px;background:linear-gradient(180deg,#fff,#aeb6c8 45%,#59627a 55%,#e8ecf5)}
+.content.t-out{animation:o .35s forwards}.content.t-in{animation:i .9s var(--ease)}
+@keyframes o{to{opacity:0;transform:translateX(-30px) scaleX(1.3);filter:blur(6px)}}@keyframes i{from{opacity:0;transform:translateX(-40px) scaleX(.6);filter:blur(6px)}}
+</style></head><body>
+<div id="stage" data-w="880" data-h="340"><div class="root paused-dim">
+<canvas id="gl" class="fx"></canvas>
+<div class="content" id="content"><div class="dp-k"><span>NOW PLAYING</span><span class="badge" id="badge"></span></div>
+  <div class="title mq-box" id="title"></div>
+  <div class="artist mq-box" id="artist"></div>
+  <div class="dp-tm"><span id="cur"></span><div class="bar"><i id="sc"></i></div><span id="dur"></span></div></div>
+</div></div>
+<script src="/lib/hub.js"></script><script src="/lib/fx.js"></script>
+<script>
+const $=BGS.$;BGS.bindProgress({scale:$('sc'),cur:$('cur'),dur:$('dur')});
+BGS.on('track',(t,p,{first})=>{if(!t)return;BGS.swap($('content'),()=>{BGS.marquee($('title'),t.title);BGS.marquee($('artist'),t.artist||'');$('badge').textContent=BGS.sourceLabel(t);},{first});});
+
+BGS.start();
+</script>
+<script type="importmap">{"imports":{"three":"/vendor/three/three.module.min.js","three/addons/":"/vendor/three/addons/"}}</script>
+<script type="module">
+import { THREE, makeGL, quad, palette, damp } from '/lib/depth3d.js';
+const G = makeGL(document.getElementById('gl'), 340, 340, { ortho: true, quality: 0.85, aa: false });
+const U = { uTime: { value: 0 }, uBass: { value: 0 }, uBeat: { value: 0 }, c1: { value: palette('c1') }, c2: { value: palette('c2') }, c3: { value: palette('c3') } };
+G.scene.add(quad(`
+uniform float uTime,uBass,uBeat; uniform vec3 c1,c2,c3; varying vec2 vUv;
+float smin(float a,float b,float k){ float h=clamp(.5+.5*(b-a)/k,0.,1.); return mix(b,a,h)-k*h*(1.-h); }
+float map(vec3 p){ float t=uTime;
+  float d=length(p)-.64+(.045+.13*uBass)*sin(p.x*4.+t*1.9)*sin(p.y*3.6+t*1.4)*sin(p.z*4.2+t*1.1);
+  for(int i=0;i<3;i++){ float fi=float(i); float a=t*(.6+fi*.23)+fi*2.1;
+    vec3 c=vec3(cos(a)*(1.0+.18*sin(t+fi)), sin(a*1.3+fi)*.5, sin(a)*(1.0+.18*sin(t+fi)));
+    d=smin(d,length(p-c)-(.17+.04*fi+.05*uBeat),.32); }
+  return d; }
+vec3 nrm(vec3 p){ vec2 e=vec2(.0015,-.0015); return normalize(e.xyy*map(p+e.xyy)+e.yyx*map(p+e.yyx)+e.yxy*map(p+e.yxy)+e.xxx*map(p+e.xxx)); }
+vec3 env(vec3 r){ float az=atan(r.z,r.x);
+  vec3 c=mix(vec3(.03,.03,.06),c1*.95,smoothstep(0.,.9,r.y));
+  if(r.y<0.){ vec2 f=r.xz/(-r.y+.06); float gx=smoothstep(.07,.0,abs(fract(f.x*.5+uTime*.1)-.5)-.43), gz=smoothstep(.07,.0,abs(fract(f.y*.5)-.5)-.43);
+    c=mix(vec3(.02,.02,.035),c2*.5,smoothstep(0.,-.9,r.y))+c2*(gx+gz)*.55*smoothstep(0.,-.35,r.y); }
+  c+=c3*1.9*pow(max(0.,cos(az*3.+uTime*.35)),60.)*smoothstep(-.1,.35,r.y);
+  c+=vec3(1.)*exp(-abs(r.y)*24.)*.8;
+  c+=vec3(1.)*pow(max(dot(r,normalize(vec3(.5,.8,.45))),0.),30.)*2.5;
+  c+=c1*pow(max(dot(r,normalize(vec3(-.7,.3,-.4))),0.),16.)*1.6;
+  return c; }
+void main(){
+  vec2 uv=vUv*2.-1.; float ca=uTime*.25; mat2 R=mat2(cos(ca),-sin(ca),sin(ca),cos(ca));
+  vec3 ro=vec3(0.,.3,3.05), rd=normalize(vec3(uv,-1.75)); ro.xz=R*ro.xz; rd.xz=R*rd.xz;
+  float t=0., md=9.; bool hit=false;
+  for(int i=0;i<72;i++){ vec3 p=ro+rd*t; float d=map(p); md=min(md,d); if(d<.0012){hit=true;break;} t+=d*.9; if(t>6.) break; }
+  if(hit){ vec3 p=ro+rd*t, n=nrm(p), r=reflect(rd,n); float fr=.25+.75*pow(1.-max(dot(-rd,n),0.),4.);
+    vec3 col=env(r)*(.55+.6*fr)+c1*.08;
+    gl_FragColor=vec4(col,1.);
+  } else { float g=exp(-md*9.)*(.45+.4*uBeat); vec3 c=mix(c1,c2,.5+.5*uv.y)*g; gl_FragColor=vec4(c,clamp(g,0.,1.)); }
+}`, U));
+let bass = 0, beat = 0;
+BGS.onFrame((dtMs) => {
+  const dt = dtMs / 1000;
+  bass = damp(bass, (BGS.track && BGS.track.playing ? (BGS.audio.bass || 0) : 0) * (BGS.reduced ? 0.3 : 1), 8, dt); beat = damp(beat, BGS.beat(), 12, dt);
+  U.uTime.value = BGS.clock; U.uBass.value = bass; U.uBeat.value = beat;
+  U.c1.value.copy(palette('c1')); U.c2.value.copy(palette('c2')); U.c3.value.copy(palette('c3'));
+  G.render();
+});
+window.__fxReady = true;
+</script>
+</body></html>

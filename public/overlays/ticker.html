@@ -1,0 +1,38 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>BGS Overlay · Ticker</title>
+<link rel="stylesheet" href="/lib/base.css">
+<style>
+#stage{width:1920px;height:72px}
+.bar{position:absolute;left:0;top:6px;width:1920px;height:60px;overflow:hidden;background:linear-gradient(180deg,rgba(var(--dark-rgb),.92),rgba(var(--dark-rgb),.8));box-shadow:0 0 30px rgba(var(--c1-rgb),.4);border-top:1.5px solid rgba(var(--c1-rgb),.8);border-bottom:1.5px solid rgba(var(--c2-rgb),.8)}
+.bar::before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(var(--c1-rgb),.25),transparent 30%,transparent 70%,rgba(var(--c2-rgb),.25))}
+.tag{position:absolute;left:0;top:0;bottom:0;width:250px;display:flex;align-items:center;gap:12px;padding-left:12px;z-index:3;background:linear-gradient(90deg,var(--c1),var(--c2));clip-path:polygon(0 0,100% 0,calc(100% - 28px) 100%,0 100%);font:800 15px Inter;letter-spacing:.24em;color:#fff;text-shadow:0 1px 6px rgba(0,0,0,.5)}
+.tag img{width:42px;height:42px;border-radius:8px;object-fit:cover;box-shadow:0 0 0 2px rgba(255,255,255,.7)}
+.lane{position:absolute;left:270px;right:170px;top:0;bottom:0;overflow:hidden;z-index:2;-webkit-mask-image:linear-gradient(90deg,transparent,#000 40px,#000 calc(100% - 40px),transparent);mask-image:linear-gradient(90deg,transparent,#000 40px,#000 calc(100% - 40px),transparent)}
+.run{position:absolute;top:0;bottom:0;display:flex;align-items:center;white-space:nowrap;font:700 26px Inter;color:#fff;will-change:transform}
+.run b{font-weight:800;text-shadow:0 0 14px rgba(var(--c1-rgb),.9)}.run em{font-style:normal;font-weight:500;color:rgba(var(--plat-rgb),.85);margin-left:12px}
+.run s{text-decoration:none;color:var(--c2);margin:0 36px;text-shadow:0 0 10px var(--c2)}
+.time{position:absolute;right:0;top:0;bottom:0;width:170px;z-index:3;display:flex;align-items:center;justify-content:center;font:500 18px 'JetBrains Mono';color:var(--plat);background:linear-gradient(270deg,rgba(var(--dark-rgb),1) 70%,transparent)}
+.pl{position:absolute;left:0;right:0;bottom:0;height:3px;z-index:4;background:rgba(255,255,255,.12)}.pl i{display:block;height:100%;transform-origin:left;background:linear-gradient(90deg,var(--c1),var(--c2),var(--c3));box-shadow:0 0 10px var(--c2)}
+.bar::after{content:"";position:absolute;top:0;bottom:0;width:140px;background:linear-gradient(90deg,transparent,rgba(255,255,255,.14),transparent);animation:sweep 6s linear infinite;z-index:1}
+.bar.t-out .lane,.bar.t-out .tag img{animation:o .3s forwards}.bar.t-in .lane{animation:i .7s var(--ease)}.bar.t-in .tag img{animation:ai .7s var(--ease)}
+@keyframes o{to{opacity:0;transform:translateY(-14px)}}@keyframes i{from{opacity:0;transform:translateY(16px)}}@keyframes ai{from{opacity:0;transform:scale(.4) rotate(-40deg)}}
+body .root{transform:translateY(-30px)}body.is-visible .root{transform:none}
+</style></head><body>
+<div id="stage" data-w="1920" data-h="72"><div class="root paused-dim"><div class="bar" id="bar">
+ <div class="tag"><img id="art" alt=""><span>NOW PLAYING</span></div>
+ <div class="lane" id="lane"><div class="run" id="run"></div></div>
+ <div class="time"><span id="cur"></span>&nbsp;/&nbsp;<span id="dur"></span></div>
+ <div class="pl"><i id="sc"></i></div></div></div></div>
+<script src="/lib/hub.js"></script><script>
+const $=BGS.$;BGS.bindProgress({scale:$('sc'),cur:$('cur'),dur:$('dur')});
+let anim=null;
+function build(t){const run=$('run'),lane=$('lane');const esc=s=>String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+ const unit=`<b>${esc(t.title)}</b><em>${esc(t.artist||'')}</em><s>✦</s>`;
+ run.innerHTML=unit;const w=run.scrollWidth;const lw=lane.clientWidth;
+ if(anim){anim.cancel();anim=null}
+ if(w<lw-60){run.style.left='24px';return}
+ run.style.left='0';let reps=Math.max(2,Math.ceil(lw/w)+1);run.innerHTML=unit.repeat(reps);
+ const speed=70*(Number(BGS.p('speed',1))||1);anim=run.animate([{transform:'translateX(0)'},{transform:`translateX(${-w}px)`}],{duration:w/speed*1000,iterations:Infinity});}
+BGS.on('track',(t,p,{first})=>{if(!t)return;
+ BGS.swap($('bar'),()=>{BGS.setImg([$('art')],t.art);build(t)},{first});});
+BGS.start();
+</script></body></html>

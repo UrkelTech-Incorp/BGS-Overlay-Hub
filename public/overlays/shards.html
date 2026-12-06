@@ -1,0 +1,84 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>BGS Overlay · Prism Shards</title>
+<link rel="stylesheet" href="/lib/base.css"><link rel="stylesheet" href="/lib/depth.css">
+<style>
+/* Prism Shards (Depth pack) - the cover shattered into 160 floating glass shards with iridescent edges; they blow apart and re-form on every new song
+   BGS / Blu-BGS Studios Aurasonic. Transparent background, sharp at 1080p and 4K
+   (options: res=1080|1440|4k, q=0.5..1, maxdpr=4, motion=reduced|full). */
+#stage{width:900px;height:420px}
+#gl{width:470px;height:420px}
+.content{position:absolute;left:480px;top:116px;width:390px}
+.dp-k{color:var(--c2);filter:brightness(1.3);text-shadow:0 0 10px rgba(var(--c2-rgb),.9)}.dp-k .badge{color:var(--plat)}
+.title{margin-top:10px;font:800 32px/1.2 Inter;color:#fff;text-shadow:2px 0 0 rgba(var(--c1-rgb),.7),-2px 0 0 rgba(var(--c3-rgb),.7),0 2px 8px #000}
+.artist{font:600 19px/1.35 Inter;color:rgba(var(--plat-rgb),.9);text-shadow:0 1px 5px #000}
+.dp-tm{margin-top:14px;color:rgba(var(--plat-rgb),.8)}.dp-tm .bar{height:5px;clip-path:polygon(0 0,100% 0,98% 100%,0 100%)}.dp-tm .bar i{background:linear-gradient(90deg,#ff2bd6,#ffd400,#00e5ff,#8a2be2)}
+.content.t-out{animation:o .3s forwards}.content.t-in{animation:i .8s var(--ease)}
+@keyframes o{to{opacity:0;clip-path:polygon(0 0,100% 0,100% 0,0 0)}}@keyframes i{from{opacity:0;clip-path:polygon(0 100%,100% 100%,100% 100%,0 100%)}}
+</style></head><body>
+<div id="stage" data-w="900" data-h="420"><div class="root paused-dim">
+<canvas id="gl" class="fx"></canvas>
+<div class="content" id="content"><div class="dp-k"><span>NOW PLAYING</span><span class="badge" id="badge"></span></div>
+  <div class="title mq-box" id="title"></div>
+  <div class="artist mq-box" id="artist"></div>
+  <div class="dp-tm"><span id="cur"></span><div class="bar"><i id="sc"></i></div><span id="dur"></span></div></div>
+</div></div>
+<script src="/lib/hub.js"></script><script src="/lib/fx.js"></script>
+<script>
+const $=BGS.$;BGS.bindProgress({scale:$('sc'),cur:$('cur'),dur:$('dur')});
+BGS.on('track',(t,p,{first})=>{if(!t)return;BGS.swap($('content'),()=>{BGS.marquee($('title'),t.title);BGS.marquee($('artist'),t.artist||'');$('badge').textContent=BGS.sourceLabel(t);},{first});});
+
+BGS.start();
+</script>
+<script type="importmap">{"imports":{"three":"/vendor/three/three.module.min.js","three/addons/":"/vendor/three/addons/"}}</script>
+<script type="module">
+import { THREE, makeGL, ADD, ArtTex, palette, damp } from '/lib/depth3d.js';
+const G = makeGL(document.getElementById('gl'), 470, 420, { fov: 36 });
+const art = new ArtTex(512);
+const U = { uArt: { value: art.tex }, uTime: { value: 0 }, uBeat: { value: 0 }, uExp: { value: 1 }, uFloat: { value: 1 }, c1: { value: palette('c1') }, c2: { value: palette('c2') }, c3: { value: palette('c3') } };
+const n = 9, S = 2.5, pts = [];
+for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) { const edge = i === 0 || j === 0 || i === n || j === n; pts.push([(i + (edge ? 0 : (Math.random() - 0.5) * 0.7)) / n * S - S / 2, (j + (edge ? 0 : (Math.random() - 0.5) * 0.7)) / n * S - S / 2]); }
+const P = [], UV = [], C = [], R = [], B = [];
+const tri = (a, b, c) => { const cx = (a[0] + b[0] + c[0]) / 3, cy = (a[1] + b[1] + c[1]) / 3, r = [Math.random(), Math.random(), Math.random()];
+  [[a, [1, 0, 0]], [b, [0, 1, 0]], [c, [0, 0, 1]]].forEach(([p, bc]) => { P.push(p[0], p[1], 0); UV.push(p[0] / S + 0.5, p[1] / S + 0.5); C.push(cx, cy, 0); R.push(...r); B.push(...bc); }); };
+for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const a = pts[j * (n + 1) + i], b = pts[j * (n + 1) + i + 1], c = pts[(j + 1) * (n + 1) + i], d = pts[(j + 1) * (n + 1) + i + 1]; if ((i + j) % 2) { tri(a, b, d); tri(a, d, c); } else { tri(a, b, c); tri(b, d, c); } }
+const g = new THREE.BufferGeometry();
+g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(UV, 2));
+g.setAttribute('aC', new THREE.Float32BufferAttribute(C, 3)); g.setAttribute('aR', new THREE.Float32BufferAttribute(R, 3)); g.setAttribute('aB', new THREE.Float32BufferAttribute(B, 3));
+const shards = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: U, side: THREE.DoubleSide, vertexShader: `
+uniform float uTime,uExp,uBeat,uFloat; attribute vec3 aC; attribute vec3 aR; attribute vec3 aB; varying vec2 vUv; varying vec3 vR; varying vec3 vB; varying vec3 vN; varying vec3 vV;
+vec3 rot(vec3 v,vec3 k,float a){ return v*cos(a)+cross(k,v)*sin(a)+k*dot(k,v)*(1.-cos(a)); }
+void main(){ vUv=uv; vR=aR; vB=aB;
+  float e=clamp(uExp*1.45-aR.x*.45,0.,1.); e=e*e*(3.-2.*e);
+  vec3 ax=normalize(aR-.5+vec3(.001,.002,.003));
+  float ang=e*7.*(aR.y-.5)+sin(uTime*.8+aR.z*6.283)*.16*uFloat;
+  vec3 off=rot(position-aC,ax,ang);
+  vec3 dir=normalize(vec3(aC.xy*1.3+.001,(aR.z-.3)*2.2));
+  vec3 p=aC+off+vec3(0.,0.,(aR.z-.5)*.34*uFloat+uBeat*.22*(aR.x-.35))+dir*e*3.4;
+  vN=normalize(normalMatrix*rot(vec3(0.,0.,1.),ax,ang));
+  vec4 mv=modelViewMatrix*vec4(p,1.); vV=-mv.xyz; gl_Position=projectionMatrix*mv; }`, fragmentShader: `
+uniform sampler2D uArt; uniform vec3 c1,c2,c3; uniform float uTime; varying vec2 vUv; varying vec3 vR; varying vec3 vB; varying vec3 vN; varying vec3 vV;
+vec3 hue(float h){ return clamp(abs(mod(h*6.+vec3(0,4,2),6.)-3.)-1.,0.,1.); }
+void main(){ vec3 n=normalize(vN), v=normalize(vV); float nv=abs(dot(n,v)); float fr=pow(1.-nv,2.);
+  vec3 col=texture2D(uArt,vUv).rgb;
+  vec3 ir=hue(fract(fr*1.6+vR.x+uTime*.05));
+  float ed=1.-smoothstep(0.,.05,min(vB.x,min(vB.y,vB.z)));
+  vec3 rim=mix(c1,c2,vR.y)*1.5;
+  vec3 c=col*(.78+.3*nv)+ir*(.18+fr*.7)+rim*ed+vec3(1.)*pow(nv,40.)*.25;
+  if(!gl_FrontFacing) c=col*.25+ir*.35+rim*ed;
+  gl_FragColor=vec4(c,1.); }` }));
+const grp = new THREE.Group(); grp.add(shards); G.scene.add(grp);
+const glow = new THREE.Mesh(new THREE.PlaneGeometry(5, 5), new THREE.ShaderMaterial({ uniforms: U, ...ADD, vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'uniform vec3 c1,c2; uniform float uBeat; varying vec2 vUv; void main(){ float d=length(vUv-.5)*2.; float k=exp(-d*d*3.)*(.22+.25*uBeat); vec3 c=mix(c1,c2,vUv.x)*k; gl_FragColor=vec4(c,k); }' }));
+glow.position.z = -1.2; grp.add(glow);
+let ex = 1.2, beat = 0;
+BGS.onFrame((dtMs) => {
+  const dt = dtMs / 1000, t = BGS.clock;
+  if (art.poll()) ex = BGS.reduced ? 0.45 : 1.15;
+  ex = Math.max(0, ex - dt * 0.75); U.uExp.value = ex;
+  beat = damp(beat, BGS.beat(), 12, dt); U.uBeat.value = beat; U.uTime.value = t; U.uFloat.value = BGS.reduced ? 0.3 : 1;
+  U.c1.value.copy(palette('c1')); U.c2.value.copy(palette('c2')); U.c3.value.copy(palette('c3'));
+  const sw = BGS.reduced ? 0.3 : 1;
+  G.camera.position.set(Math.sin(t * 0.35) * 1.5 * sw, Math.sin(t * 0.26) * 0.6 * sw, 4.5); G.camera.lookAt(0, 0, 0);
+  G.render();
+});
+window.__fxReady = true;
+</script>
+</body></html>

@@ -1,0 +1,78 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>BGS Overlay · Shadow Dance</title>
+<link rel="stylesheet" href="/lib/base.css"><link rel="stylesheet" href="/lib/depth.css">
+<style>
+/* Shadow Dance (Depth pack) - three real motion-captured dancers as solid black silhouettes on a beat-flashing neon panel, heads breaking out of the frame
+   BGS / Blu-BGS Studios Aurasonic. Transparent background, sharp at 1080p and 4K
+   (options: res=1080|1440|4k, q=0.5..1, maxdpr=4, motion=reduced|full). */
+#stage{width:1280px;height:340px}
+.panel{position:absolute;left:20px;top:64px;width:1240px;height:256px;clip-path:polygon(3% 0,100% 0,97% 100%,0 100%);
+ background:linear-gradient(var(--pa,105deg),var(--c1) 0%,var(--c2) 55%,var(--c3) 100%);filter:brightness(var(--pf,1)) saturate(1.25)}
+.panel::before{content:"";position:absolute;inset:0;background:radial-gradient(60% 120% at var(--px,30%) 100%,rgba(255,255,255,.5),transparent 60%)}
+.panel::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(105deg,rgba(0,0,0,.07) 0 2px,transparent 2px 9px)}
+#gl{left:10px;width:840px;height:340px}
+.content{position:absolute;left:860px;top:104px;width:360px;color:#000}
+.dp-k{color:#000}.dp-k .badge{opacity:.8}
+.title{margin-top:10px;font:700 38px/1.05 Rajdhani,Inter;text-transform:uppercase;letter-spacing:.01em;color:#000}
+.artist{margin-top:4px;font:700 20px/1.2 Rajdhani,Inter;letter-spacing:.24em;text-transform:uppercase;color:rgba(0,0,0,.78)}
+.dp-tm{margin-top:14px;color:#000;font-weight:500}.dp-tm .bar{background:rgba(0,0,0,.2);height:5px;border-radius:0}.dp-tm .bar i{background:#000}
+.dp-brand{margin-top:12px;color:#000;opacity:.65}
+.content.t-out{animation:o .3s forwards}.content.t-in{animation:i .6s var(--ease)}
+@keyframes o{to{opacity:0;transform:translateX(40px)}}@keyframes i{from{opacity:0;transform:translateX(-40px)}}
+</style></head><body>
+<div id="stage" data-w="1280" data-h="340"><div class="root paused-dim">
+<div class="panel" id="panel"></div>
+<canvas id="gl" class="fx"></canvas>
+<div class="content" id="content"><div class="dp-k"><span>NOW PLAYING</span><span class="badge" id="badge"></span></div>
+  <div class="title mq-box" id="title"></div>
+  <div class="artist mq-box" id="artist"></div>
+  <div class="dp-tm"><span id="cur"></span><div class="bar"><i id="sc"></i></div><span id="dur"></span></div><div class="dp-brand">Blu-BGS Studios · Aurasonic</div></div>
+</div></div>
+<script src="/lib/hub.js"></script><script src="/lib/fx.js"></script>
+<script>
+const $=BGS.$;BGS.bindProgress({scale:$('sc'),cur:$('cur'),dur:$('dur')});
+BGS.on('track',(t,p,{first})=>{if(!t)return;BGS.swap($('content'),()=>{BGS.marquee($('title'),t.title);BGS.marquee($('artist'),t.artist||'');$('badge').textContent=BGS.sourceLabel(t);},{first});});
+let flash=0,bar=0,lastPh=0,beats=0;
+BGS.onFrame((dt)=>{const a=BGS.audio,on=BGS.track&&BGS.track.playing&&BGS.p('beat','auto')!=='off';
+ if(on&&a.beatPhase<lastPh){beats++;flash=1;if(beats%4===0)bar++;}lastPh=a.beatPhase;
+ flash=Math.max(0,flash-dt/(BGS.reduced?900:280));const s=$('panel').style;
+ s.setProperty('--pf',(1+flash*(BGS.reduced?.06:.22)).toFixed(3));s.setProperty('--pa',(105+(bar%4)*28)+'deg');
+ s.setProperty('--px',(30+Math.sin(BGS.clock*.6)*25).toFixed(1)+'%');});
+BGS.start();
+</script>
+<script type="importmap">{"imports":{"three":"/vendor/three/three.module.min.js","three/addons/":"/vendor/three/addons/"}}</script>
+<script type="module">
+import { THREE, makeGL, damp } from '/lib/depth3d.js';
+import { loadAssets, Dancer, Player, hash, music } from '/lib/neon-dance.js';
+window.__fxReady = false;
+const G = makeGL(document.getElementById('gl'), 840, 340, { fov: 28 });
+const A = await loadAssets();
+const ink = new THREE.MeshBasicMaterial({ color: 0x000000 });
+const SETS = [['groove', 'twist', 'bounce'], ['bounce', 'patch', 'groove'], ['twist', 'groove', 'patch'], ['patch', 'bounce', 'twist'], ['whirl', 'lambada', 'whirl']];
+const crew = [[-1.75, -0.35, 0.95], [0, 0.25, 1.0], [1.75, -0.55, 0.97]].map(([x, z, s], i) => {
+  const d = new Dancer(A, { hat: i === 1 ? 'fedora' : 'cowboy' });
+  const hide = new Set(['core', 'halo', 'coreS', 'haloS'].map((k) => d.mats[k]).filter(Boolean));
+  d.group.traverse((n) => { if (n.isMesh) { if (hide.has(n.material)) n.visible = false; else n.material = ink; n.frustumCulled = false; } });
+  const rig = new THREE.Group(); rig.add(d.group); rig.scale.setScalar(s); G.scene.add(rig);
+  return { d, rig, x, z, pl: new Player(A, 1), hx: 0, hz: 0, i };
+});
+let lastKey, set = SETS[0], step = 0;
+const play = (c, f) => c.pl.play({ clip: set[(step + c.i) % set.length], map: [{ src: 0, mirror: c.i === 2 }], t: c.i * 0.37 }, f);
+BGS.onFrame((dtMs) => {
+  const dt = Math.min(0.05, dtMs / 1000), m = music(BGS), t = BGS.clock;
+  const key = BGS.track && BGS.track.key;
+  if (key !== lastKey) { set = SETS[hash(key || '') % SETS.length]; step = 0; crew.forEach((c) => play(c, lastKey === undefined ? 0.01 : 0.5)); lastKey = key; }
+  if (!m.playing) m.bpm *= 0.5;
+  for (const c of crew) {
+    c.pl.update(dt * (BGS.reduced ? 0.6 : 1), m, () => { if (c.i === 1) step++; play(c, 0.6); });
+    const o = c.pl.sample()[0]; c.d.pose(o);
+    c.hx = damp(c.hx, o[0], 1.5, dt); c.hz = damp(c.hz, o[2], 1.5, dt);
+    c.rig.position.set(c.x - c.hx * c.rig.scale.x, 0, c.z - c.hz * c.rig.scale.x);
+  }
+  const sw = BGS.reduced ? 0.2 : 1;
+  G.camera.position.set(Math.sin(t * 0.25) * 0.9 * sw, 0.95 + Math.sin(t * 0.4) * 0.05 * sw, 5.0);
+  G.camera.lookAt(0, 0.98, 0);
+  G.render();
+  window.__fxReady = true;
+});
+</script>
+</body></html>

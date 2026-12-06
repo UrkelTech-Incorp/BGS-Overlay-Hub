@@ -1,0 +1,23 @@
+{
+  "name": "bgs-overlay-hub",
+  "version": "1.0.0",
+  "description": "BGS || Aurasonic || Visual Core - OBS now-playing overlays for AIMP, Spotify, Last.fm, SoundCloud and the Aurasonic phone app",
+  "main": "src/index.js",
+  "directories": {
+    "test": "test"
+  },
+  "scripts": {
+    "start": "node src/index.js",
+    "demo": "node src/index.js --demo",
+    "test": "node --test test/*.test.js",
+    "shots": "python3 tools/shoot.py"
+  },
+  "type": "commonjs",
+  "dependencies": {
+    "ws": "^8.23.1"
+  },
+  "private": true,
+  "engines": {
+    "node": ">=18"
+  }
+}

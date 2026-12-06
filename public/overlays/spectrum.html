@@ -1,0 +1,47 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>BGS Overlay · Spectrum Bar</title>
+<link rel="stylesheet" href="/lib/base.css">
+<style>
+#stage{width:1180px;height:200px}
+.bar{position:absolute;left:30px;top:30px;width:1120px;height:140px;border-radius:26px}
+.glow{position:absolute;inset:8px 40px;border-radius:30px;background:linear-gradient(90deg,rgba(var(--c1-rgb),.6),rgba(var(--c2-rgb),.6),rgba(var(--c3-rgb),.5));filter:blur(32px);opacity:.55}
+.body{position:absolute;inset:0;border-radius:26px;overflow:hidden;background:linear-gradient(100deg,rgba(var(--dark-rgb),.94),rgba(var(--dark-rgb),.78));box-shadow:inset 0 1px 0 rgba(255,255,255,.25),inset 0 0 0 1.5px rgba(255,255,255,.1)}
+.tint{position:absolute;inset:-40px;background-size:cover;background-position:center;filter:blur(40px) saturate(1.8);opacity:.3}
+canvas{position:absolute;left:0;top:0;width:1120px;height:140px}
+.content{position:absolute;inset:0;display:flex;align-items:center;gap:22px;padding:0 24px 0 20px}
+.art{width:100px;height:100px;flex:none;border-radius:50%;overflow:hidden;box-shadow:0 0 0 3px rgba(255,255,255,.2),0 0 30px rgba(var(--c1-rgb),.8)}
+.art img{width:100%;height:100%;object-fit:cover;display:block;animation:spin 14s linear infinite;animation-play-state:paused}
+body.is-playing .art img{animation-play-state:running}
+.meta{width:400px;flex:none;position:relative;z-index:2}
+.lab{font:700 11px/1 Inter;letter-spacing:.3em;color:var(--c1);text-shadow:0 0 10px rgba(var(--c1-rgb),.9);display:flex;gap:10px}
+.lab .badge{color:var(--plat);margin-left:auto}
+.title{font:800 28px/1.25 Inter;color:#fff;margin-top:6px;text-shadow:0 0 16px rgba(var(--c1-rgb),.5)}
+.artist{font:500 18px/1.3 Inter;color:rgba(var(--plat-rgb),.82)}
+.time{position:absolute;right:26px;top:20px;font:500 13px 'JetBrains Mono';color:rgba(var(--plat-rgb),.8);z-index:2;text-shadow:0 0 8px #000}
+.pl{position:absolute;left:0;right:0;bottom:0;height:5px;background:rgba(255,255,255,.1)}
+.pl i{display:block;height:100%;width:100%;transform-origin:left;background:linear-gradient(90deg,var(--c1),var(--c2),var(--c3));box-shadow:0 0 16px var(--c2)}
+.content.t-out{animation:out .3s forwards}.content.t-in{animation:in .6s var(--ease)}
+@keyframes out{to{opacity:0;transform:scaleY(.8);filter:blur(5px)}}@keyframes in{from{opacity:0;transform:translateX(-40px);filter:blur(5px)}}
+</style></head><body>
+<div id="stage" data-w="1180" data-h="200"><div class="root paused-dim"><div class="bar">
+ <div class="glow"></div><div class="body scan"><div class="tint" id="tint"></div><canvas id="cv" width="2240" height="280"></canvas>
+  <div class="content" id="content"><div class="art"><img id="art" alt=""></div>
+   <div class="meta"><div class="lab">NOW PLAYING<span class="badge" id="badge"></span></div><div class="title mq-box" id="title"></div><div class="artist mq-box" id="artist"></div></div></div>
+  <div class="time"><span id="cur"></span> / <span id="dur"></span></div>
+  <div class="pl"><i id="sc"></i></div></div></div></div></div>
+<script src="/lib/hub.js"></script><script>
+const $=BGS.$;BGS.bindProgress({scale:$('sc'),cur:$('cur'),dur:$('dur')});
+const cv=$('cv'),cx=cv.getContext('2d');const N=64,X0=1230,X1=2200;
+BGS.onFrame(()=>{cx.clearRect(0,0,2240,280);const pal=BGS.pal;if(!pal)return;
+ const g=cx.createLinearGradient(X0-700,0,X1,0);g.addColorStop(0,pal.c1);g.addColorStop(.55,pal.c2);g.addColorStop(1,pal.c3);
+ const bw=(X1-X0)/N,mid=140;cx.fillStyle=g;cx.shadowColor=pal.c2;cx.shadowBlur=18;
+ for(let i=0;i<N;i++){const v=BGS.bars[Math.floor(i*BGS.bars.length*0.9/N)];const h=10+v*(mid-16);
+  const x=X0+i*bw;cx.globalAlpha=1;rr(x+2,mid-h,bw-5,h*2,(bw-5)/2);
+  cx.globalAlpha=.35;}
+ cx.globalAlpha=1;cx.shadowBlur=0;
+ // fade-out on the left so bars melt into the title area
+ cx.globalCompositeOperation='destination-out';const f=cx.createLinearGradient(X0-40,0,X0+260,0);f.addColorStop(0,'rgba(0,0,0,1)');f.addColorStop(1,'rgba(0,0,0,0)');cx.fillStyle=f;cx.fillRect(X0-60,0,420,280);cx.globalCompositeOperation='source-over';});
+function rr(x,y,w,h,r){cx.beginPath();cx.moveTo(x+r,y);cx.arcTo(x+w,y,x+w,y+h,r);cx.arcTo(x+w,y+h,x,y+h,r);cx.arcTo(x,y+h,x,y,r);cx.arcTo(x,y,x+w,y,r);cx.fill();}
+BGS.on('track',(t,p,{first})=>{if(!t)return;
+ BGS.swap($('content'),()=>{BGS.setImg([$('art')],t.art);$('tint').style.backgroundImage=t.art?`url(${t.art})`:'';BGS.marquee($('title'),t.title);BGS.marquee($('artist'),t.artist||'');$('badge').textContent=BGS.sourceLabel(t);},{first});});
+BGS.start();
+</script></body></html>

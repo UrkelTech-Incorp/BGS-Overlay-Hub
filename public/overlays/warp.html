@@ -1,0 +1,50 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>BGS Overlay · Warp Burst</title>
+<link rel="stylesheet" href="/lib/base.css">
+<style>
+/* Style reference: confetti-dash light tunnel + glowing red/orange particle vortex (Pinterest refs) */
+#stage{width:860px;height:300px}
+canvas{position:absolute;left:0;top:0;width:860px;height:300px}
+.pill{position:absolute;left:70px;top:75px;width:720px;height:150px;border-radius:75px;background:linear-gradient(120deg,rgba(8,6,14,.9),rgba(20,8,18,.84));box-shadow:0 0 0 1.5px rgba(255,255,255,.14),inset 0 1px 0 rgba(255,255,255,.3),0 0 50px rgba(255,120,30,.35),0 0 90px rgba(34,211,238,.18);overflow:hidden;backdrop-filter:blur(14px)}
+.ring{position:absolute;inset:0;border-radius:75px;padding:2.5px;background:conic-gradient(from var(--ang),#ffd400,#ff7a00,#ff3b30,#ff2bd6,#3b82ff,#22d3ee,#3ddc4f,#ffd400);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;animation:spin-ang 6s linear infinite}
+.content{position:absolute;left:0;top:0;width:720px;height:150px;display:flex;align-items:center;gap:24px;padding:0 50px 0 20px}
+.art{width:110px;height:110px;border-radius:50%;overflow:hidden;flex:none;box-shadow:0 0 0 3px rgba(255,255,255,.85),0 0 30px rgba(255,150,40,.8)}
+.art img{width:100%;height:100%;object-fit:cover;display:block}
+.meta{flex:1;min-width:0}
+.k{font:800 12px/1 Inter;letter-spacing:.34em;background:linear-gradient(90deg,#ffd400,#ff7a00,#ff2bd6,#22d3ee);-webkit-background-clip:text;background-clip:text;color:transparent;display:flex;gap:12px}
+.k span:first-child{filter:drop-shadow(0 0 8px rgba(255,140,40,.8))}.k .badge{margin-left:auto;color:var(--plat);-webkit-text-fill-color:var(--plat);font-weight:600;letter-spacing:.14em}
+.title{margin-top:7px;font:800 34px/1.25 Inter;color:#fff;text-shadow:0 0 22px rgba(255,120,30,.6)}
+.artist{font:500 21px/1.3 Inter;color:rgba(255,255,255,.82)}
+.pbar{margin-top:10px;height:4px;border-radius:2px;background:rgba(255,255,255,.14)}.pbar i{display:block;height:100%;transform-origin:left;border-radius:2px;background:linear-gradient(90deg,#ffd400,#ff7a00,#ff2bd6,#22d3ee);box-shadow:0 0 10px #ff7a00}
+.content.t-out{animation:o .25s forwards}.content.t-in{animation:i .7s var(--ease)}
+@keyframes o{to{opacity:0;transform:scale(.94);filter:blur(5px)}}@keyframes i{from{opacity:0;transform:scale(1.1);filter:blur(7px)}}
+</style></head><body>
+<div id="stage" data-w="860" data-h="300"><div class="root paused-dim">
+ <canvas id="cv" width="1720" height="600"></canvas>
+ <div class="pill"><div class="content" id="content"><div class="art"><img id="art" alt=""></div>
+  <div class="meta"><div class="k"><span>NOW PLAYING</span><span class="badge" id="badge"></span></div><div class="title mq-box" id="title"></div><div class="artist mq-box" id="artist"></div><div class="pbar"><i id="sc" style="width:100%"></i></div></div></div></div>
+ <div class="pill" style="background:none;box-shadow:none;backdrop-filter:none;overflow:visible;pointer-events:none"><div class="ring"></div></div>
+ <span id="cur" hidden></span><span id="dur" hidden></span>
+</div></div>
+<script src="/lib/hub.js"></script><script>
+const $=BGS.$;BGS.bindProgress({scale:$('sc'),cur:$('cur'),dur:$('dur')});
+const cv=$('cv'),cx=cv.getContext('2d');const CXX=430,CYY=150;
+const COL=['#ffd400','#22d3ee','#ff7a00','#3ddc4f','#3b82ff','#ff2bd6','#ff3b30'];
+const rnd=Math.random;
+function dash(first){const a=rnd()*6.283,r=first?rnd()*380:30+rnd()*60;return{a,r,v:60+rnd()*160,len:6+rnd()*22,w:2.2+rnd()*3.6,c:COL[Math.floor(rnd()*COL.length)],rot:rnd()*.4-.2}}
+const ds=Array.from({length:150},()=>dash(true));
+const bok=Array.from({length:26},()=>({a:rnd()*6.283,r:rnd()*420,v:14+rnd()*36,s:3+rnd()*7,c:rnd()<.6?'255,70,40':'255,170,50'}));
+let burst=0;
+BGS.onFrame((dt,now)=>{cx.setTransform(2,0,0,2,0,0);cx.clearRect(0,0,860,300);const playing=BGS.track&&BGS.track.playing,pulse=BGS.audio.pulse||0;
+ burst=Math.max(0,burst-dt/1100);const k=(playing?1:.2)*(1+pulse*1.3+burst*7)*(Number(BGS.p('speed',1))||1),s=dt/1000;
+ cx.globalCompositeOperation='lighter';
+ for(const b of bok){b.r+=b.v*k*s*.5;if(b.r>470){b.r=20;b.a=rnd()*6.283}const x=CXX+Math.cos(b.a)*b.r*1.5,y=CYY+Math.sin(b.a)*b.r*.7;
+  const g=cx.createRadialGradient(x,y,0,x,y,b.s*2.6);g.addColorStop(0,`rgba(${b.c},.8)`);g.addColorStop(1,`rgba(${b.c},0)`);cx.fillStyle=g;cx.fillRect(x-b.s*3,y-b.s*3,b.s*6,b.s*6);}
+ for(let i=0;i<ds.length;i++){const d=ds[i];d.r+=d.v*(.4+d.r/260)*k*s;
+  const x=CXX+Math.cos(d.a)*d.r*1.55,y=CYY+Math.sin(d.a)*d.r*.75;if(x<-30||x>890||y<-30||y>330){ds[i]=dash(false);continue}
+  const alpha=Math.min(1,d.r/70)*Math.min(1,(430-d.r)/200+.3);cx.save();cx.translate(x,y);cx.rotate(Math.atan2(Math.sin(d.a)*.75,Math.cos(d.a)*1.55)+d.rot);
+  const L=d.len*(.5+d.r/200)*(1+burst*1.5);cx.globalAlpha=Math.max(0,alpha);cx.fillStyle=d.c;cx.shadowColor=d.c;cx.shadowBlur=10;cx.fillRect(-L/2,-d.w/2,L,d.w);cx.restore();}
+ cx.globalCompositeOperation='source-over';cx.globalAlpha=1;cx.shadowBlur=0;});
+BGS.on('track',(t,p,{first})=>{if(!t)return;burst=1;
+ BGS.swap($('content'),()=>{BGS.setImg([$('art')],t.art);BGS.marquee($('title'),t.title);BGS.marquee($('artist'),t.artist||'');$('badge').textContent=BGS.sourceLabel(t);},{first});});
+BGS.start();
+</script></body></html>

@@ -1,0 +1,85 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>BGS Overlay · Neon Suit</title>
+<link rel="stylesheet" href="/lib/base.css">
+<style>
+/* Style reference: LED-suit fedora performer (white/cyan contour tubes, orange LED
+   tie + hat band) with two orange backup dancers on a glossy black stage
+   (Pinterest pin.it/6VRgFpmWa - a video; refs/pin-6.mp4).
+   Dancers: real 3D rigged humanoid (Quaternius, CC0) driven by CMU motion capture. */
+#stage{width:1020px;height:400px}
+#gl{position:absolute;left:-14px;top:0;width:470px;height:400px}
+.content{position:absolute;left:440px;top:84px;width:540px;min-width:0}
+.k{font:700 12px/1 Inter;letter-spacing:.34em;color:#ff8a3d;text-shadow:0 0 12px rgba(255,122,20,.95);display:flex;gap:12px;align-items:center}
+.k .badge{margin-left:auto;color:var(--plat);letter-spacing:.14em;text-shadow:0 1px 4px #000}
+.title{margin-top:8px;font:800 34px/1.2 Inter;color:#fff;text-shadow:0 0 18px rgba(var(--c1-rgb),.75),0 2px 8px #000}
+.artist{font:500 20px/1.3 Inter;color:rgba(var(--plat-rgb),.88);text-shadow:0 0 12px rgba(var(--c1-rgb),.4),0 1px 4px #000}
+.prog{margin-top:16px;display:flex;align-items:center;gap:10px}
+.prog span{font:500 12px 'JetBrains Mono';color:rgba(var(--plat-rgb),.75);width:38px;text-shadow:0 1px 4px #000}
+.prog span:last-child{text-align:right}
+.bar{flex:1;height:5px;border-radius:3px;background:rgba(255,255,255,.14)}
+.fill{height:100%;border-radius:3px;background:linear-gradient(90deg,var(--c1),#ff7a18);box-shadow:0 0 12px rgba(255,122,20,.9);position:relative;width:0}
+.fill::after{content:"";position:absolute;right:-5px;top:-3px;width:10px;height:10px;border-radius:50%;background:#fff;box-shadow:0 0 12px 2px #ff7a18}
+.content.t-out{animation:o .3s forwards}.content.t-in{animation:i .7s var(--ease)}
+@keyframes o{to{opacity:0;transform:translateX(24px);filter:blur(5px)}}
+@keyframes i{from{opacity:0;transform:translateX(-28px);filter:blur(5px)}}
+</style></head><body>
+<div id="stage" data-w="1020" data-h="400"><div class="root paused-dim">
+ <canvas id="gl"></canvas>
+ <div class="content" id="content">
+  <div class="k"><span>NOW PLAYING</span><span class="badge" id="badge"></span></div>
+  <div class="title mq-box" id="title"></div>
+  <div class="artist mq-box" id="artist"></div>
+  <div class="prog"><span id="cur"></span><div class="bar"><div class="fill" id="fill"></div></div><span id="dur"></span></div>
+ </div>
+</div></div>
+<script src="/lib/hub.js"></script>
+<script>
+const $=BGS.$;BGS.bindProgress({fill:$('fill'),cur:$('cur'),dur:$('dur')});
+BGS.on('track',(t,p,{first})=>{if(!t)return;
+  BGS.swap($('content'),()=>{BGS.marquee($('title'),t.title);BGS.marquee($('artist'),t.artist||'');$('badge').textContent=BGS.sourceLabel(t);},{first});
+  window.__danceTrack&&window.__danceTrack(t,first);
+});
+BGS.start();
+</script>
+<script type="importmap">{"imports":{"three":"/vendor/three/three.module.min.js","three/addons/":"/vendor/three/addons/"}}</script>
+<script type="module">
+import { loadAssets, Dancer, Player, Stage, Reveal, hash, music } from '/lib/neon-dance.js';
+const ORANGE = '#ff7a18';
+const LEAD_CLIPS = ['groove', 'bounce', 'twist', 'whirl', 'patch', 'lambada'];
+const BACK_CLIPS = ['bounce', 'groove', 'patch', 'twist'];
+const A = await loadAssets();
+const st = new Stage(document.getElementById('gl'), { width: 470, height: 400, fov: 26, cam: [0, 1.2, 5.9], look: [0, 0.8, -0.4], dpr: BGS.p('dpr', 1.5), bloom: Number(BGS.p('bloom', 0.7)) });
+const outline = () => (BGS.pal && BGS.pal.c1) || '#7ad8ff';
+const lead = new Dancer(A, { outline: outline(), accent: ORANGE, belt: ORANGE, hat: 'fedora' });
+const backs = [-1, 1].map((sx) => { const d = new Dancer(A, { outline: ORANGE, accent: ORANGE, belt: ORANGE, hat: 'fedora', lapels: false, sole: '#ffd2a0' }); d.sx = sx; return d; });
+for (const d of [lead, ...backs]) st.world.add(d.group);
+const pools = [st.pool(outline(), 0.75, 1), st.pool(ORANGE, 0.6, 0.7), st.pool(ORANGE, 0.6, 0.7)];
+const pl = new Player(A, 1), pb = [new Player(A, 1), new Player(A, 1)];
+const reveal = new Reveal([lead, ...backs]);
+let order = LEAD_CLIPS.slice(), idx = 0;
+function next(fade) {
+  idx = (idx + 1) % order.length;
+  const c = order[idx], b = BACK_CLIPS[(idx + 1) % BACK_CLIPS.length];
+  pl.play({ clip: c, map: [{ src: 0 }] }, fade);
+  pb[0].play({ clip: b, map: [{ src: 0, mirror: true, dx: -1.12, dz: -1.7 }] }, fade);
+  pb[1].play({ clip: b, map: [{ src: 0, dx: 1.12, dz: -1.7, dt: 6 }] }, fade);
+}
+window.__danceTrack = (t, first) => {
+  const h = hash(t.key || t.title || '');
+  order = LEAD_CLIPS.slice().sort((a, b) => (hash(a + h) % 997) - (hash(b + h) % 997)); idx = -1;
+  next(first ? 0.01 : 0.6); reveal.start(first ? 0.15 : 0.25);
+};
+if (BGS.track) window.__danceTrack(BGS.track, true); else next(0.01);
+let lastCol = '';
+BGS.onFrame((dtMs) => {
+  const dt = Math.min(0.05, dtMs / 1000), m = music(BGS);
+  const c = outline(); if (c !== lastCol) { lastCol = c; lead.setColors(c); pools[0].material.uniforms.uC.value.set(c); }
+  pl.update(dt, m, () => next(0.7));
+  pb.forEach((p) => p.update(dt, m, (L) => p.play({ ...L.spec, t: 0 }, 0.7)));
+  const o = pl.sample()[0]; lead.pose(o);
+  pools[0].position.set(o[0], 0.002, o[2]); pools[0].material.uniforms.uI.value = 0.9 + m.pulse * 0.6;
+  backs.forEach((d, i) => { const q = pb[i].sample()[0]; d.pose(q); pools[i + 1].position.set(q[0], 0.002, q[2]); pools[i + 1].material.uniforms.uI.value = 0.6 + m.pulse * 0.4; });
+  reveal.update(dt, m.pulse);
+  st.render();
+});
+window.__danceReady = true;
+</script></body></html>

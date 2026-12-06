@@ -1,0 +1,262 @@
+'use strict';
+const http = require('http');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { WebSocketServer, WebSocket } = require('ws');
+const { Config } = require('./config');
+const { Selector } = require('./select');
+const { ArtStore } = require('./art');
+const { normalizeTrack } = require('./normalize');
+const { LastFmSource } = require('./sources/lastfm');
+const { SpotifySource } = require('./sources/spotify');
+const { SmtcSource } = require('./sources/smtc');
+const { sampleTrack } = require('./sources/mock');
+
+const VERSION = '1.0.0';
+const PUBLIC = path.join(__dirname, '..', 'public');
+const OVERLAYS = ['card', 'chrome', 'vinyl', 'spectrum', 'glitch', 'minimal', 'pulse', 'ticker', 'splash', 'waveform', 'drip', 'hex', 'warp', 'suit', 'duo',
+  // Depth pack: 13 3D styles (public/lib/fx.js + depth3d.js)
+  'fiber', 'ember', 'cube', 'cloud', 'hologram', 'shadow', 'city', 'orbit', 'led', 'metal', 'aurora', 'shards', 'flow'];
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.woff2': 'font/woff2', '.ttf': 'font/ttf', '.svg': 'image/svg+xml', '.png': 'image/png', '.json': 'application/json', '.ico': 'image/x-icon', '.glb': 'model/gltf-binary', '.mp4': 'video/mp4' };
+
+// "Local" = the request comes from this very PC (loopback, or one of this PC's own addresses).
+const isLoopback = (req) => {
+  const a = (req.socket.remoteAddress || '').replace(/^::ffff:/, '');
+  if (a === '::1' || a === '127.0.0.1') return true;
+  return Object.values(os.networkInterfaces()).some((l) => (l || []).some((i) => i.address === a));
+};
+
+function lanIPs() {
+  const out = [];
+  for (const [name, addrs] of Object.entries(os.networkInterfaces())) {
+    for (const a of addrs || []) {
+      const fam = typeof a.family === 'string' ? a.family : (a.family === 4 ? 'IPv4' : 'IPv6');
+      if (fam === 'IPv4' && !a.internal) out.push({ name, address: a.address });
+    }
+  }
+  return out;
+}
+
+/**
+ * createHub — everything is injectable so tests can run it on Linux with no
+ * network and no Windows helper.
+ */
+function createHub(opts = {}) {
+  const cfg = new Config(opts.configFile === undefined ? path.join(__dirname, '..', 'data', 'config.json') : opts.configFile);
+  if (opts.port !== undefined) cfg.get().port = opts.port;
+  if (opts.host) cfg.get().host = opts.host;
+  const fetchFn = opts.fetchFn || globalThis.fetch;
+  const art = new ArtStore({ fetchFn });
+  const selector = new Selector();
+  const statuses = { smtc: { state: 'off' }, phone: { state: 'waiting', message: 'No phone connected' }, spotify: { state: 'off' }, lastfm: { state: 'off' } };
+  const getCfg = () => cfg.get();
+  const log = opts.log || ((...a) => console.log(...a));
+
+  let current = null;          // last broadcast state
+  let audio = null;            // latest phone audio frame (relayed as-is)
+  let testTimer = null;
+  const server = http.createServer();
+  const wss = new WebSocketServer({ server, path: '/ws' });
+  const port0 = () => server.address() && server.address().port;
+  const redirectUri = () => `http://127.0.0.1:${port0()}/spotify/callback`;
+
+  const setStatus = (name) => (state, message = '') => { statuses[name] = { state, message }; scheduleRecalc(); };
+  const setTrack = (name) => (t) => { selector.set(name, t); scheduleRecalc(); };
+
+  const sources = {
+    smtc: new SmtcSource({ getCfg, onTrack: setTrack('smtc'), onStatus: setStatus('smtc'), platform: opts.platform, spawnFn: opts.spawnFn, scriptPath: opts.smtcScript }),
+    lastfm: new LastFmSource({ getCfg, onTrack: setTrack('lastfm'), onStatus: setStatus('lastfm'), fetchFn, base: opts.lastfmBase }),
+    spotify: new SpotifySource({ getCfg, onTrack: setTrack('spotify'), onStatus: setStatus('spotify'), fetchFn, tokenFile: opts.spotifyTokenFile || path.join(__dirname, '..', 'data', 'spotify-token.json'), redirectUri: '' }),
+  };
+  Object.defineProperty(sources.spotify, 'redirectUri', { get: redirectUri });
+
+  // ---- state building / broadcasting ------------------------------------
+  let recalcTimer = null;
+  function scheduleRecalc() { if (!recalcTimer) recalcTimer = setTimeout(() => { recalcTimer = null; recalc(); }, 30); }
+
+  async function buildState() {
+    const sel = selector.select(cfg.get());
+    const c = cfg.get();
+    let track = null;
+    if (sel) {
+      const t = sel.track;
+      let pos = t.positionMs;
+      if (t.playing) { pos += Date.now() - sel.updatedAt; if (t.durationMs) pos = Math.min(pos, t.durationMs); }
+      track = { ...t, positionMs: Math.round(pos), art: await art.resolve(t.art), source: sel.name };
+    }
+    const lastKey = current && current.track ? current.track.key : null;
+    return {
+      type: 'state', v: VERSION, at: Date.now(),
+      track, activeSource: sel ? sel.name : null,
+      overlay: c.overlay,
+      // for the settings page
+      sources: Object.fromEntries(Object.entries(statuses).map(([k, v]) => [k, { ...v, enabled: c.sources[k] ? c.sources[k].enabled !== false : true, hasTrack: selector.states.has(k) }])),
+      _changed: !current || (track ? track.key : null) !== lastKey,
+    };
+  }
+  let busy = false, again = false;
+  async function recalc(force = false) {
+    if (busy) { again = true; return; }
+    busy = true;
+    try {
+      const s = await buildState();
+      const prev = current;
+      const same = prev && JSON.stringify(strip(prev)) === JSON.stringify(strip(s));
+      current = s;
+      if (!same || force) broadcast(s);
+    } finally { busy = false; if (again) { again = false; recalc(); } }
+  }
+  // fields that, when unchanged, mean no re-broadcast (position drift is handled by heartbeat)
+  function strip(s) {
+    const t = s.track && { ...s.track, positionMs: Math.floor((s.track.positionMs || 0) / 4000) };
+    return { t, a: s.activeSource, o: s.overlay, so: s.sources };
+  }
+  function broadcast(obj, filter) {
+    const raw = JSON.stringify(obj);
+    wss.clients.forEach((c) => { if (c.readyState === WebSocket.OPEN && (!filter || filter(c))) c.send(raw); });
+  }
+  const heartbeat = () => { if (current) recalc(true); };
+
+  // ---- WebSocket: overlays, Aurasonic phone, testers -------------------------
+  wss.on('connection', (ws, req) => {
+    ws.role = 'overlay'; // default: anything that doesn't say otherwise just listens
+    ws.ip = req.socket.remoteAddress;
+    if (current) ws.send(JSON.stringify(current));
+    ws.on('message', async (data) => {
+      let msg; try { msg = JSON.parse(String(data)); } catch { return; }
+      if (!msg || typeof msg.type !== 'string') return;
+      if (msg.type === 'hello') {
+        const r = msg.role || msg.client;
+        ws.role = (r === 'phone' || r === 'android') ? 'phone' : (r === 'tester' ? 'tester' : 'overlay');
+        ws.send(JSON.stringify({ type: 'hello', role: 'server', client: 'hub', version: VERSION, brand: 'BGS Overlay Hub' }));
+        if (ws.role === 'phone') { statuses.phone = { state: 'ok', message: `Phone connected (${ws.name || ws.ip})` }; scheduleRecalc(); }
+        updatePhoneStatus();
+        return;
+      }
+      if (msg.type === 'ping') { ws.send(JSON.stringify({ type: 'pong', at: Date.now() })); return; }
+      if (ws.role !== 'phone' && ws.role !== 'tester') return;
+      if (msg.type === 'nowPlaying') {
+        const t = normalizeTrack({
+          title: msg.title, artist: msg.artist || msg.albumArtist, album: msg.album, art: msg.artwork,
+          positionMs: msg.positionMs, durationMs: msg.durationMs, playing: msg.playing,
+          app: msg.appName || msg.packageName,
+        }, 'phone', { cleanTitles: cfg.get().cleanTitles });
+        if (cfg.get().sources.phone.enabled !== false) { selector.set('phone', t); scheduleRecalc(); }
+      } else if (msg.type === 'audio') {
+        if (cfg.get().sources.phone.enabled === false) return;
+        audio = { type: 'audio', level: +msg.level || 0, bass: +msg.bass || 0, mid: +msg.mid || 0, treble: +msg.treble || 0, beat: !!msg.beat, fft: Array.isArray(msg.fft) ? msg.fft : null, at: Date.now() };
+        broadcast(audio, (c) => c.role === 'overlay');
+      }
+    });
+    ws.on('close', () => { if (ws.role === 'phone') { updatePhoneStatus(); if (![...wss.clients].some((c) => c.role === 'phone' && c.readyState === WebSocket.OPEN)) { selector.clear('phone'); scheduleRecalc(); } } });
+    ws.on('error', () => {});
+  });
+  function updatePhoneStatus() {
+    const n = [...wss.clients].filter((c) => c.role === 'phone' && c.readyState === WebSocket.OPEN).length;
+    statuses.phone = n ? { state: 'ok', message: `Phone connected${selector.states.has('phone') ? '' : ', waiting for a song'}` } : { state: 'waiting', message: 'No phone connected' };
+    scheduleRecalc();
+  }
+
+  // ---- HTTP ----------------------------------------------------------------
+  const json = (res, code, obj) => { res.writeHead(code, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(obj)); };
+  const readBody = (req) => new Promise((resolve) => { let b = ''; req.on('data', (d) => { b += d; if (b.length > 1e6) req.destroy(); }); req.on('end', () => { try { resolve(JSON.parse(b || '{}')); } catch { resolve({}); } }); });
+  const sendFile = (res, file) => {
+    fs.readFile(file, (err, buf) => {
+      if (err) { res.writeHead(404); return res.end('Not found'); }
+      res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream', 'Cache-Control': path.extname(file) === '.html' ? 'no-cache' : 'max-age=3600' });
+      res.end(buf);
+    });
+  };
+  const needLocal = (req, res) => { if (isLoopback(req)) return true; json(res, 403, { error: 'Settings can only be changed from the PC running the hub.' }); return false; };
+
+  server.on('request', async (req, res) => {
+    const url = new URL(req.url, 'http://x');
+    const p = url.pathname;
+    try {
+      if (p === '/favicon.ico') { res.writeHead(204); return res.end(); }
+      if (p === '/' || p === '/settings') return sendFile(res, path.join(PUBLIC, 'settings.html'));
+      if (p.startsWith('/overlay/')) {
+        const name = p.slice(9).replace(/\/$/, '');
+        if (!OVERLAYS.includes(name)) { res.writeHead(404); return res.end('Unknown overlay'); }
+        return sendFile(res, path.join(PUBLIC, 'overlays', name + '.html'));
+      }
+      if (p.startsWith('/art/')) {
+        const a = art.get(p.slice(5));
+        if (!a) { res.writeHead(404); return res.end(); }
+        res.writeHead(200, { 'Content-Type': a.type, 'Cache-Control': 'max-age=86400' }); return res.end(a.buf);
+      }
+      if (p === '/api/info') return json(res, 200, { name: 'BGS Overlay Hub', version: VERSION, port: port0(), ips: lanIPs(), overlays: OVERLAYS, platform: process.platform, spotifyRedirect: redirectUri() });
+      if (p === '/api/state') return json(res, 200, current || await buildState());
+      if (p === '/api/config' && req.method === 'GET') return json(res, 200, isLoopback(req) ? cfg.masked() : { overlay: cfg.get().overlay });
+      if (p === '/api/config' && req.method === 'POST') {
+        if (!needLocal(req, res)) return;
+        const patch = await readBody(req);
+        delete patch.port; delete patch.host;
+        cfg.update(patch); scheduleRecalc();
+        Object.values(sources).forEach((s) => s.pollNow ? s.pollNow() : null);
+        return json(res, 200, cfg.masked());
+      }
+      if (p === '/api/test' && req.method === 'POST') {
+        if (!needLocal(req, res)) return;
+        const b = await readBody(req);
+        clearTimeout(testTimer);
+        if (b.on === false) { selector.clear('test'); }
+        else {
+          const t = normalizeTrack(sampleTrack(b.index || 0, b.positionMs ?? 30000, b.playing !== false), 'test');
+          selector.set('test', t);
+          if (!b.stay) testTimer = setTimeout(() => { selector.clear('test'); scheduleRecalc(); }, 60000);
+        }
+        scheduleRecalc();
+        return json(res, 200, { ok: true });
+      }
+      if (p === '/api/spotify/connect' && req.method === 'POST') {
+        if (!needLocal(req, res)) return;
+        const b = await readBody(req);
+        if (b.clientId) cfg.update({ sources: { spotify: { clientId: String(b.clientId).trim(), enabled: true } } });
+        try { return json(res, 200, { url: sources.spotify.beginLogin() }); }
+        catch (e) { return json(res, 400, { error: e.message }); }
+      }
+      if (p === '/api/spotify/disconnect' && req.method === 'POST') { if (!needLocal(req, res)) return; sources.spotify.disconnect(); return json(res, 200, { ok: true }); }
+      if (p === '/spotify/callback') {
+        if (!needLocal(req, res)) return;
+        let msg = 'Spotify connected. You can close this tab.';
+        try { await sources.spotify.finishLogin({ code: url.searchParams.get('code'), state: url.searchParams.get('state'), error: url.searchParams.get('error') }); }
+        catch (e) { msg = 'Spotify sign-in failed: ' + e.message; }
+        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+        return res.end(`<body style="font:18px Segoe UI,sans-serif;background:#05060A;color:#E5E4E2;padding:40px"><h2>BGS Overlay Hub</h2><p>${msg.replace(/</g, '&lt;')}</p><p><a style="color:#00E5FF" href="/">Back to settings</a></p>`);
+      }
+      // static
+      const rel = decodeURIComponent(p).replace(/^\/+/, '');
+      const file = path.join(PUBLIC, rel);
+      if (!file.startsWith(PUBLIC + path.sep)) { res.writeHead(403); return res.end(); }
+      return sendFile(res, file);
+    } catch (e) { log('[http] error', e); if (!res.headersSent) json(res, 500, { error: e.message }); }
+  });
+
+  let hb;
+  return {
+    cfg, selector, art, sources, statuses, server, wss,
+    start() {
+      return new Promise((resolve, reject) => {
+        server.once('error', reject);
+        server.listen(cfg.get().port, cfg.get().host, () => {
+          server.off('error', reject);
+          Object.values(sources).forEach((s) => s.start());
+          hb = setInterval(heartbeat, 5000);
+          recalc(true);
+          resolve(port0());
+        });
+      });
+    },
+    async stop() {
+      clearInterval(hb); clearTimeout(testTimer); clearTimeout(recalcTimer);
+      Object.values(sources).forEach((s) => s.stop && s.stop());
+      wss.clients.forEach((c) => c.terminate());
+      await new Promise((r) => wss.close(r));
+      await new Promise((r) => server.close(r));
+    },
+    recalc, buildState, port: port0, getState: () => current,
+  };
+}
+module.exports = { createHub, OVERLAYS, lanIPs, VERSION };

@@ -1,0 +1,64 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>BGS Overlay · Neon Waveform</title>
+<link rel="stylesheet" href="/lib/base.css">
+<style>
+/* Style reference: glowing rainbow audio waveform with sharp flame-like peaks (orange > cyan > magenta > red) */
+#stage{width:960px;height:340px}
+canvas{position:absolute;left:0;top:0;width:960px;height:340px}
+#glow{filter:saturate(1.4);opacity:.95;mix-blend-mode:screen}
+.content{position:absolute;left:40px;right:40px;top:22px;display:flex;align-items:center;gap:20px}
+.art{width:78px;height:78px;border-radius:14px;overflow:hidden;flex:none;box-shadow:0 0 0 2px rgba(255,255,255,.35),0 0 26px rgba(255,140,40,.7),0 0 40px rgba(60,160,255,.5)}
+.art img{width:100%;height:100%;object-fit:cover;display:block}
+.meta{flex:1;min-width:0}
+.k{font:700 11px/1 Inter;letter-spacing:.34em;color:#ffb347;text-shadow:0 0 12px #ff8a00;display:flex;gap:12px}
+.k .badge{margin-left:auto;color:#9fe8ff;text-shadow:0 0 10px #22d3ee}
+.title{font:800 38px/1.2 Inter;color:#fff;margin-top:5px;text-shadow:0 0 18px rgba(255,140,40,.55),0 0 34px rgba(60,160,255,.5)}
+.artist{font:500 21px/1.3 Inter;color:rgba(255,255,255,.85);text-shadow:0 0 12px rgba(255,43,214,.5)}
+.t{position:absolute;right:40px;bottom:6px;font:500 12px 'JetBrains Mono';color:rgba(255,255,255,.75)}
+.content.t-out{animation:o .28s forwards}.content.t-in{animation:i .8s var(--ease)}
+@keyframes o{to{opacity:0;transform:translateY(-12px);filter:blur(5px)}}@keyframes i{from{opacity:0;transform:translateY(14px);filter:blur(6px)}}
+</style></head><body>
+<div id="stage" data-w="960" data-h="340"><div class="root paused-dim">
+ <canvas id="glow" width="240" height="85"></canvas><canvas id="cv" width="1920" height="680"></canvas>
+ <div class="content" id="content"><div class="art"><img id="art" alt=""></div>
+  <div class="meta"><div class="k"><span>NOW PLAYING</span><span class="badge" id="badge"></span></div><div class="title mq-box" id="title"></div><div class="artist mq-box" id="artist"></div></div></div>
+ <div class="t"><span id="cur"></span> / <span id="dur"></span></div>
+</div></div>
+<script src="/lib/hub.js"></script><script>
+const $=BGS.$;BGS.bindProgress({cur:$('cur'),dur:$('dur')});
+const cv=$('cv'),cx=cv.getContext('2d'),gl=$('glow'),gx=gl.getContext('2d');
+const N=112,X0=28,X1=932,BASE=296,MAXH=182;
+const STOPS=[[0,'#ff9a1f'],[.12,'#ff6a00'],[.24,'#ffc23a'],[.36,'#22d3ee'],[.5,'#3b8bff'],[.62,'#8a5cff'],[.74,'#ff2bd6'],[.86,'#ff3b6b'],[1,'#ff2a2a']];
+const G=cx.createLinearGradient(X0,0,X1,0);STOPS.forEach(([o,c])=>G.addColorStop(o,c));
+const rn=(i)=>{const x=Math.sin(i*127.1+311.7)*43758.5453;return x-Math.floor(x)};
+let hp=new Float32Array(N);
+function layer(scaleH,wMul,alpha,xo,flip){
+  cx.beginPath();
+  for(let i=0;i<N;i++){const x=X0+i*(X1-X0)/(N-1)+xo,h=hp[i]*scaleH;if(h<2)continue;const w=(4+h*.075)*wMul,dir=flip?1:-1;
+    cx.moveTo(x-w,BASE);cx.quadraticCurveTo(x-w*.12,BASE+dir*h*.32,x,BASE+dir*h);cx.quadraticCurveTo(x+w*.12,BASE+dir*h*.32,x+w,BASE);}
+  cx.globalAlpha=alpha;cx.fill();
+}
+BGS.onFrame((dt,now)=>{
+  const playing=BGS.track&&BGS.track.playing,pulse=BGS.audio.pulse||0;
+  for(let i=0;i<N;i++){const bi=Math.floor(i/N*86);let v=BGS.bars[bi];
+    const r=.3+.7*Math.abs(Math.sin(now/(420+rn(i)*500)+i*1.7))*(.5+.5*rn(i+9));
+    const tall=(i%9===3||i%13===7)?1.35:1;
+    const target=Math.min(1,Math.pow(v,1.0)*r*tall*(.8+.7*i/N)*(1+.25*pulse))*MAXH+(playing?3:1.5);
+    hp[i]+=(target-hp[i])*(target>hp[i]?.55:.16);}
+  cx.setTransform(2,0,0,2,0,0);cx.clearRect(0,0,960,340);
+  cx.globalCompositeOperation='lighter';cx.fillStyle=G;
+  layer(1,1.5,.35,0,false);layer(.78,1,.5,2,false);layer(.52,.8,.7,-2,false);layer(.28,.7,.9,1,false);
+  // thin bright cores
+  cx.strokeStyle='rgba(255,255,255,.55)';cx.lineWidth=.9;cx.globalAlpha=.8;cx.beginPath();
+  for(let i=0;i<N;i++){const x=X0+i*(X1-X0)/(N-1),h=hp[i];if(h<14)continue;cx.moveTo(x,BASE-2);cx.lineTo(x,BASE-h*.8);}cx.stroke();
+  // baseline streak
+  cx.globalAlpha=1;cx.fillStyle=G;cx.shadowColor='#fff';cx.shadowBlur=14;cx.fillRect(X0,BASE-1.2,X1-X0,2.4);cx.shadowBlur=0;
+  // soft reflection under the baseline
+  cx.save();cx.translate(0,BASE);cx.scale(1,-.22);cx.translate(0,-BASE);layer(.9,1,.2,0,false);cx.restore();
+  cx.globalCompositeOperation='source-over';cx.globalAlpha=1;
+  // glow copy (tiny canvas scaled up by CSS = soft bloom)
+  gx.clearRect(0,0,240,85);gx.globalAlpha=1;gx.drawImage(cv,0,0,1920,680,0,0,240,85);
+});
+BGS.on('track',(t,p,{first})=>{if(!t)return;
+ BGS.swap($('content'),()=>{BGS.setImg([$('art')],t.art);BGS.marquee($('title'),t.title);BGS.marquee($('artist'),t.artist||'');$('badge').textContent=BGS.sourceLabel(t);},{first});});
+BGS.start();
+</script></body></html>

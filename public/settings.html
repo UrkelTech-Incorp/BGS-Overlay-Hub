@@ -1,0 +1,130 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>BGS Overlay Hub</title><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="/lib/base.css">
+<style>
+html,body{overflow:auto;height:auto;background:#05060A}
+body{background:radial-gradient(900px 500px at 10% -10%,rgba(0,127,255,.22),transparent),radial-gradient(800px 500px at 100% 0,rgba(223,0,255,.16),transparent),#05060A;min-height:100vh}
+.wrap{max-width:1180px;margin:0 auto;padding:26px 22px 80px}
+header{display:flex;align-items:center;gap:16px;margin-bottom:6px}
+h1{font:400 20px Michroma;letter-spacing:.06em;background:linear-gradient(90deg,#fff,#007FFF 60%,#DF00FF);-webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{font:500 11px Inter;letter-spacing:.3em;color:#8C96A6;text-transform:uppercase}
+h2{font:700 13px Inter;letter-spacing:.26em;text-transform:uppercase;color:#007FFF;margin:34px 0 12px;text-shadow:0 0 12px rgba(0,127,255,.7)}
+.panel{background:linear-gradient(160deg,rgba(255,255,255,.07),rgba(255,255,255,.02));border:1px solid rgba(229,228,226,.14);border-radius:16px;padding:16px 18px;box-shadow:0 10px 30px rgba(0,0,0,.4)}
+.now{display:flex;gap:16px;align-items:center}.now img{width:72px;height:72px;border-radius:12px;object-fit:cover;background:#111}
+.now b{font:700 20px Inter;display:block}.now span{color:#9aa4b2;font-size:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:16px}
+.ov{padding:0;overflow:hidden}.ov .pv{height:150px;background:repeating-conic-gradient(#242833 0 25%,#1a1d26 0 50%) 0 0/20px 20px;display:flex;align-items:center;justify-content:center;border-bottom:1px solid rgba(255,255,255,.08)}
+.ov .pv img{max-width:96%;max-height:140px;display:block}
+.ov .in{padding:12px 14px}.ov h3{font:700 16px Inter}.ov .d{font-size:12.5px;color:#9aa4b2;margin:2px 0 8px}
+.url{display:flex;gap:8px}.url input{flex:1;min-width:0;font:12px 'JetBrains Mono';background:#0b0d14;color:#E5E4E2;border:1px solid #2b3040;border-radius:8px;padding:7px 9px}
+button,.btn{font:600 12px Inter;letter-spacing:.06em;color:#fff;background:linear-gradient(135deg,#007FFF,#5a3bff);border:0;border-radius:8px;padding:8px 12px;cursor:pointer;text-decoration:none;display:inline-block}
+button.ghost{background:#161a26;border:1px solid #2b3040;color:#E5E4E2}button:hover{filter:brightness(1.15)}
+.meta{font:11px 'JetBrains Mono';color:#7e8aa0;margin-top:6px}
+label{display:block;font:600 12px Inter;color:#9aa4b2;margin:10px 0 4px}
+input[type=text],input[type=password],select{width:100%;background:#0b0d14;color:#E5E4E2;border:1px solid #2b3040;border-radius:8px;padding:8px 10px;font:14px Inter}
+.row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.row>*{flex:1}
+.src{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid rgba(255,255,255,.07)}.src:last-child{border:0}
+.dot{width:10px;height:10px;border-radius:50%;background:#555;flex:none}.dot.ok{background:#2fe27a;box-shadow:0 0 10px #2fe27a}.dot.error{background:#ff3b30}.dot.needs-setup,.dot.waiting{background:#ffb000}.dot.unavailable{background:#666}
+.src .n{flex:1}.src .n b{display:block;font:700 14px Inter}.src .n span{font-size:12px;color:#9aa4b2}
+.src button{padding:5px 9px}
+.small{font-size:12.5px;color:#9aa4b2;line-height:1.55}code{font-family:'JetBrains Mono';color:#9fe8ff;background:#0b0d14;padding:1px 6px;border-radius:5px}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:16px}@media(max-width:860px){.cols{grid-template-columns:1fr}}
+#toast{position:fixed;right:18px;bottom:18px;background:#10131c;border:1px solid #007FFF;padding:10px 14px;border-radius:10px;opacity:0;transition:.3s;font-size:14px}#toast.on{opacity:1}
+</style></head><body><div class="wrap">
+<header><div><h1>BGS OVERLAY HUB</h1><div class="sub">BGS || Aurasonic || Visual Core</div></div><span style="flex:1"></span><span class="sub" id="ver"></span></header>
+
+<h2>Now playing</h2>
+<div class="panel now"><img id="npArt" alt=""><div><b id="npTitle">Nothing playing</b><span id="npSub">Start a song in AIMP, Spotify, your browser, or on your phone.</span></div>
+ <span style="flex:1"></span><div style="text-align:right"><button id="test">Send a sample song</button> <button class="ghost" id="stopTest">Stop sample</button><div class="small" style="margin-top:6px">Sample songs are fake data to check your OBS setup.</div></div></div>
+
+<h2>Overlays — add each as an OBS Browser Source</h2>
+<div class="panel"><div class="row"><div><label>Theme</label><select id="oTheme"><option value="bgs">BGS Palette 1 (red / blue / purple / platinum)</option><option value="aurasonic">Aurasonic (cyan / violet / magenta)</option></select></div>
+ <div><label>Colours</label><select id="oColors"><option value="art">Pulled from the album art</option><option value="theme">Always the theme colours</option></select></div>
+ <div><label>Beat pulse</label><select id="oBeat"><option value="auto">On (real beat from phone, simulated otherwise)</option><option value="off">Off</option></select></div>
+ <div><label>Hide after pause (seconds, 0 = never)</label><input type="text" id="oPause"></div>
+ <div><label>"via source" badge</label><select id="oBadge"><option value="true">Show</option><option value="false">Hide</option></select></div></div>
+ <div style="margin-top:12px"><button id="saveOv">Save overlay defaults</button> <span class="small">&nbsp;These apply to every overlay. You can override any of them per overlay by adding <code>?theme=aurasonic&amp;colors=theme&amp;scale=1.2</code> to the URL.</span></div></div>
+<div class="grid" id="ovGrid" style="margin-top:16px"></div>
+
+<h2>Sources</h2>
+<div class="cols"><div class="panel" id="srcPanel"></div><div class="panel">
+ <label>Which source to show</label><select id="mode"></select>
+ <div class="small" style="margin:6px 0 12px">Auto shows whatever is <b>playing</b>, using the order on the left (top wins). Pick one source to lock to it.</div>
+ <label>Hide these Windows apps (comma separated, e.g. <code>chrome, discord</code>)</label><input type="text" id="ignore">
+ <label>Clean titles</label><select id="clean"><option value="false">Off</option><option value="true">Remove "(Official Video)" etc.</option></select>
+ <div style="margin-top:12px"><button id="saveGen">Save</button></div></div></div>
+
+<div class="cols" style="margin-top:16px">
+ <div class="panel"><b>Last.fm</b><div class="small">Works with anything that scrobbles to Last.fm (AIMP, Spotify, foobar2000, phone apps). Needs a free API key from last.fm/api/account/create.</div>
+  <label>Username</label><input type="text" id="lfUser"><label>API key</label><input type="password" id="lfKey" autocomplete="off">
+  <div style="margin-top:10px"><button id="lfSave">Save &amp; turn on</button></div></div>
+ <div class="panel"><b>Spotify</b><div class="small">In the Spotify Developer Dashboard create an app and add this exact Redirect URI: <code id="redir"></code>. Paste its Client ID, then connect. No secret needed (PKCE).</div>
+  <label>Client ID</label><input type="text" id="spId"><div style="margin-top:10px"><button id="spConn">Connect Spotify</button> <button class="ghost" id="spDisc">Disconnect</button></div>
+  <div class="small" id="spMsg" style="margin-top:8px"></div></div></div>
+
+<div class="panel" style="margin-top:16px"><b>Aurasonic phone (Android)</b><div class="small">In the Aurasonic Link app, enter this PC address and connect (same Wi-Fi). Then play SoundCloud or any player on the phone:</div>
+ <div id="ips" style="margin-top:8px"></div></div>
+</div><div id="toast"></div>
+<script>
+const $=id=>document.getElementById(id);const toast=m=>{const t=$('toast');t.textContent=m;t.classList.add('on');setTimeout(()=>t.classList.remove('on'),2200)};
+const OV=[
+['card','Neon Card','Rotating neon edge, glass, album-art glow, light-sweep on track change.',640,240],
+['chrome','Chrome Glass','Platinum chrome frame, frosted glass, metallic title, animated sheen.',760,220],
+['vinyl','Vinyl Spin','Record slides out of the sleeve and spins while music plays.',820,340],
+['spectrum','Spectrum Bar','Wide bar with a glowing audio spectrum and spinning cover.',1180,200],
+['glitch','Cyber Glitch','Cut-corner HUD with RGB-split title, scanlines and glitch transitions.',780,240],
+['minimal','Minimal Lower-Third','Clean text with a growing underline, no box. Looks good on any scene.',960,160],
+['pulse','Aurasonic Pulse','Round cover with a radial spectrum and beat rings (Aurasonic look).',620,620],
+['ticker','Ticker','Full-width strip with scrolling title. Great at the top or bottom.',1920,72],
+['splash','Paint Splash','Black grunge banner; rainbow paint bursts out on every new song.',960,340],
+['waveform','Neon Waveform','Rainbow flame-peak waveform that moves with the music.',960,340],
+['drip','Liquid Drip','Rainbow paint dripping over a black card; drips flow on track change.',900,270],
+['hex','Hex Tunnel','Neon hexagon tunnel frame in blue, cyan and magenta.',800,300],
+['warp','Warp Burst','Rainbow light-dashes and glowing particles fly out from the card.',860,300],
+['suit','Neon Suit','LED fedora performer in a glowing suit, with backup dancers and a floor reflection.',1020,400],
+['duo','Electric Duo','Two neon-outlined dancers in cowboy hats holding hands, pink and cyan glow.',1140,400],
+// ---- Depth pack: 13 3D styles ----
+['fiber','Fiber Vortex','3D hourglass of beaded light strings; light packets pour down it, bokeh drifts past.',560,640],
+['ember','Ember Smoke','Rainbow volumetric smoke curls off a smouldering ember ring, with 3D sparks.',1100,320],
+['cube','Holo Cube','CSS-3D cube wrapped in the cover turns a quarter every bar; extruded 3D title.',780,300],
+['cloud','Pixel Cloud','The cover as a 12,000-point 3D cloud; ripples on the beat, flies apart on a new song.',960,420],
+['hologram','Hologram Dancer','A motion-captured dancer as a flickering hologram over a light-cone projector.',620,560],
+['shadow','Shadow Dance','Three motion-captured dancers as black silhouettes on a beat-flashing neon panel.',1280,340],
+['city','Bass City','3D neon city whose buildings are the spectrum, scrolling back like a waterfall.',1100,420],
+['orbit','Planet Orbit','The cover wrapped on a lit 3D planet with a spectrum-reactive particle ring and a moon.',640,640],
+['led','LED Marquee','Tilted 3D dot-matrix LED sign in a chrome bezel; title scrolls over an LED spectrum.',1280,250],
+['metal','Liquid Metal','Raymarched chrome blob that melts and splits with the bass, next to chrome lettering.',880,340],
+['aurora','Aurora Veil','Layered northern-light curtains with parallax depth over a wide, calm title banner.',1600,260],
+['shards','Prism Shards','The cover shattered into floating glass shards with iridescent edges; re-forms on new songs.',900,420],
+['flow','Cover Flow 3D','3D shelf of your last songs with mirror reflections; the new cover swings in.',1100,380]];
+let CFG=null,INFO=null;
+const base=()=>`http://localhost:${INFO?INFO.port:location.port}`;
+function ovUrl(id){const p=new URLSearchParams();const th=$('oTheme').value,co=$('oColors').value;/* only add what differs from saved defaults */return `${base()}/overlay/${id}`}
+function buildGrid(){$('ovGrid').innerHTML=OV.map(([id,name,d,w,h])=>`<div class="panel ov"><div class="pv"><img src="/previews/${id}.jpg" alt="${name}"></div><div class="in"><h3>${name}</h3><div class="d">${d}</div>
+<div class="url"><input readonly value="${ovUrl(id)}" id="u-${id}"><button data-copy="${id}">Copy</button><a class="btn ghost" style="background:#161a26;border:1px solid #2b3040" target="_blank" href="${ovUrl(id)}?bg=checker">Preview</a></div><div class="meta">OBS size: ${w} × ${h}</div></div></div>`).join('');
+ document.querySelectorAll('[data-copy]').forEach(b=>b.onclick=()=>{const i=$('u-'+b.dataset.copy);i.select();navigator.clipboard?navigator.clipboard.writeText(i.value).then(()=>toast('URL copied')):document.execCommand('copy');toast('URL copied')})}
+const api=(p,b)=>fetch(p,b?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}:{}).then(r=>r.json());
+const NAMES={phone:'Aurasonic phone',smtc:'Windows media (AIMP, browser SoundCloud, Spotify app, …)',spotify:'Spotify (web)',lastfm:'Last.fm'};
+let ST={};
+function renderSources(){const pr=CFG.priority.slice();$('srcPanel').innerHTML='<b>Source order</b><div class="small">Top = wins when more than one is playing.</div>'+pr.map((n,i)=>{const s=ST[n]||{};return `<div class="src"><span class="dot ${s.state||''}"></span><div class="n"><b>${NAMES[n]||n}</b><span>${s.message||s.state||''}</span></div>
+<button class="ghost" data-up="${i}">▲</button><button class="ghost" data-dn="${i}">▼</button><button class="${CFG.sources[n].enabled!==false?'':'ghost'}" data-en="${n}">${CFG.sources[n].enabled!==false?'On':'Off'}</button></div>`}).join('');
+ document.querySelectorAll('[data-up]').forEach(b=>b.onclick=()=>mv(+b.dataset.up,-1));document.querySelectorAll('[data-dn]').forEach(b=>b.onclick=()=>mv(+b.dataset.dn,1));
+ document.querySelectorAll('[data-en]').forEach(b=>b.onclick=async()=>{const n=b.dataset.en;CFG=await api('/api/config',{sources:{[n]:{enabled:CFG.sources[n].enabled===false}}});renderSources()});
+ $('mode').innerHTML='<option value="auto">Auto (whatever is playing)</option>'+pr.map(n=>`<option value="${n}">${NAMES[n]||n} only</option>`).join('');$('mode').value=CFG.mode}
+async function mv(i,d){const p=CFG.priority.slice(),j=i+d;if(j<0||j>=p.length)return;[p[i],p[j]]=[p[j],p[i]];CFG=await api('/api/config',{priority:p});renderSources()}
+async function load(){CFG=await api('/api/config');INFO=await api('/api/info');$('ver').textContent='v'+INFO.version;
+ $('oTheme').value=CFG.overlay.theme;$('oColors').value=CFG.overlay.colors;$('oBeat').value=CFG.overlay.beat;$('oPause').value=CFG.overlay.pauseHideSec;$('oBadge').value=String(CFG.overlay.badge);
+ $('lfUser').value=CFG.sources.lastfm.username;$('lfKey').value=CFG.sources.lastfm.apiKey;$('spId').value=CFG.sources.spotify.clientId;$('ignore').value=(CFG.sources.smtc.ignoreApps||[]).join(', ');$('clean').value=String(CFG.cleanTitles);
+ $('redir').textContent=INFO.spotifyRedirect;
+ $('ips').innerHTML=INFO.ips.length?INFO.ips.map(i=>`<div><code>${i.address}:${INFO.port}</code> <span class="small">(${i.name})</span></div>`).join(''):'<div class="small">No network found.</div>';
+ buildGrid();renderSources()}
+$('saveOv').onclick=async()=>{CFG=await api('/api/config',{overlay:{theme:$('oTheme').value,colors:$('oColors').value,beat:$('oBeat').value,pauseHideSec:Number($('oPause').value)||0,badge:$('oBadge').value==='true'}});toast('Overlay defaults saved')};
+$('saveGen').onclick=async()=>{CFG=await api('/api/config',{mode:$('mode').value,cleanTitles:$('clean').value==='true',sources:{smtc:{ignoreApps:$('ignore').value.split(',').map(s=>s.trim()).filter(Boolean)}}});toast('Saved')};
+$('lfSave').onclick=async()=>{CFG=await api('/api/config',{sources:{lastfm:{enabled:true,username:$('lfUser').value.trim(),apiKey:$('lfKey').value.trim()}}});toast('Last.fm saved');renderSources()};
+$('spConn').onclick=async()=>{const r=await api('/api/spotify/connect',{clientId:$('spId').value.trim()});if(r.error){$('spMsg').textContent=r.error;return}location.href=r.url};
+$('spDisc').onclick=async()=>{await api('/api/spotify/disconnect',{});toast('Spotify disconnected')};
+$('test').onclick=()=>api('/api/test',{on:true,index:Math.floor(Math.random()*4),positionMs:20000});$('stopTest').onclick=()=>api('/api/test',{on:false});
+function connect(){const ws=new WebSocket(`ws://${location.host}/ws`);ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.type!=='state')return;ST=m.sources;const t=m.track;
+ $('npTitle').textContent=t?t.title:'Nothing playing';$('npSub').textContent=t?`${t.artist||''} · ${t.playing?'playing':'paused'} · via ${t.app||t.source}`:'Start a song in AIMP, Spotify, your browser, or on your phone.';
+ if(t&&t.art)$('npArt').src=t.art;else $('npArt').removeAttribute('src');if(CFG)renderSources()};ws.onclose=()=>setTimeout(connect,1500)}
+load().then(connect);
+</script></body></html>

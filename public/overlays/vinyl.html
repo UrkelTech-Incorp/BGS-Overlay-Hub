@@ -1,0 +1,53 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>BGS Overlay · Vinyl Spin</title>
+<link rel="stylesheet" href="/lib/base.css">
+<style>
+#stage{width:820px;height:340px}
+.glowbg{position:absolute;left:110px;top:70px;width:300px;height:220px;border-radius:50%;background:radial-gradient(closest-side,rgba(var(--c1-rgb),.55),transparent);filter:blur(30px)}
+.disc{position:absolute;left:196px;top:55px;width:240px;height:240px;border-radius:50%;
+  background:radial-gradient(circle,#000 0 17%,transparent 17.5%),
+   repeating-radial-gradient(circle,#0b0b0e 0 2px,#17171c 2px 3px),#0b0b0e;
+  box-shadow:0 10px 40px rgba(0,0,0,.7),0 0 0 2px #1d1d22,0 0 50px rgba(var(--c2-rgb),.35);transition:transform 1s var(--ease)}
+.disc .sheen{position:absolute;inset:0;border-radius:50%;background:conic-gradient(from 20deg,transparent 0 12%,rgba(255,255,255,.22) 18%,transparent 26% 62%,rgba(255,255,255,.18) 68%,transparent 76%);}
+.disc .rot{position:absolute;inset:0;border-radius:50%;animation:spin 3.4s linear infinite;animation-play-state:paused}
+body.is-playing .disc .rot{animation-play-state:running}
+.disc .label{position:absolute;left:34%;top:34%;width:32%;height:32%;border-radius:50%;overflow:hidden;box-shadow:0 0 0 2px rgba(0,0,0,.6)}
+.disc .label img{width:100%;height:100%;object-fit:cover;display:block}
+.disc .label::after{content:"";position:absolute;left:44%;top:44%;width:12%;height:12%;border-radius:50%;background:#0b0b0e;box-shadow:0 0 0 1px rgba(255,255,255,.3)}
+.disc .rot::after{content:"";position:absolute;inset:0;border-radius:50%;background:conic-gradient(from 0deg,transparent 0 10%,rgba(var(--c1-rgb),.28) 14%,transparent 20% 55%,rgba(var(--c2-rgb),.25) 60%,transparent 66%);mix-blend-mode:screen}
+.sleeve{position:absolute;left:40px;top:45px;width:250px;height:250px;border-radius:8px;overflow:hidden;box-shadow:0 18px 44px rgba(0,0,0,.7),0 0 0 1.5px rgba(255,255,255,.2),12px 0 30px rgba(0,0,0,.5);background:#111}
+.sleeve img{width:100%;height:100%;object-fit:cover;display:block}
+.sleeve::after{content:"";position:absolute;inset:0;background:linear-gradient(115deg,rgba(255,255,255,.3),transparent 35%,rgba(0,0,0,.25))}
+.text{position:absolute;left:468px;top:62px;width:330px}
+.lab{display:flex;align-items:center;gap:10px;font:700 11px/1 Inter;letter-spacing:.3em;color:var(--c1);text-shadow:0 0 10px rgba(var(--c1-rgb),.9)}
+.lab .badge{margin-left:auto;color:var(--plat);letter-spacing:.14em}
+.line{margin:14px 0;height:2px;width:100%;background:linear-gradient(90deg,var(--c1),var(--c2),transparent);box-shadow:0 0 10px rgba(var(--c1-rgb),.8)}
+.title{font:800 28px/1.25 Inter;color:#fff;text-shadow:0 2px 20px rgba(var(--c2-rgb),.6)}
+.artist{font:500 20px/1.35 Inter;color:rgba(var(--plat-rgb),.82)}
+.album{font:500 13px/1.4 Inter;color:rgba(var(--plat-rgb),.5);letter-spacing:.05em;margin-top:3px}
+.prog{margin-top:20px;display:flex;align-items:center;gap:10px}
+.prog span{font:500 12px 'JetBrains Mono';color:rgba(var(--plat-rgb),.7);width:38px}.prog span:last-child{text-align:right}
+.bar{flex:1;height:4px;background:rgba(255,255,255,.16);border-radius:3px;position:relative}
+.fill{height:100%;border-radius:3px;background:linear-gradient(90deg,var(--c1),var(--c2));box-shadow:0 0 12px rgba(var(--c1-rgb),.9);position:relative}
+.fill::after{content:"";position:absolute;right:-5px;top:-3px;width:10px;height:10px;border-radius:50%;background:#fff;box-shadow:0 0 12px 2px var(--c2)}
+.grp.t-out .disc{transform:translateX(-90px) scale(.9);opacity:.2}
+.grp.t-out .text,.grp.t-out .sleeve{opacity:0;transition:.3s}
+.grp.t-in .disc{animation:slideout 1s var(--ease)}
+.grp.t-in .sleeve{animation:sleevein .6s var(--ease)}
+.grp.t-in .text{animation:textin .8s .15s var(--ease) backwards}
+@keyframes slideout{from{transform:translateX(-110px);opacity:0}60%{opacity:1}}
+@keyframes sleevein{from{transform:translateX(-30px) rotate(-3deg);opacity:0}}
+@keyframes textin{from{transform:translateX(30px);opacity:0}}
+</style></head><body>
+<div id="stage" data-w="820" data-h="340"><div class="root paused-dim"><div class="glowbg"></div><div id="grp" class="grp">
+ <div class="disc"><div class="rot"><div class="sheen"></div><div class="label"><img id="lbl" alt=""></div></div></div>
+ <div class="sleeve"><img id="art" alt=""></div>
+ <div class="text"><div class="lab">NOW SPINNING<span class="badge" id="badge"></span></div><div class="line"></div>
+  <div class="title mq-box" id="title"></div><div class="artist mq-box" id="artist"></div><div class="album mq-box" id="album"></div>
+  <div class="prog"><span id="cur"></span><div class="bar"><div class="fill" id="fill"></div></div><span id="dur"></span></div></div>
+</div></div></div>
+<script src="/lib/hub.js"></script><script>
+const $=BGS.$;BGS.bindProgress({fill:$('fill'),cur:$('cur'),dur:$('dur')});
+BGS.on('track',(t,p,{first})=>{if(!t)return;
+ BGS.swap($('grp'),()=>{BGS.setImg([$('art'),$('lbl')],t.art);BGS.marquee($('title'),t.title);BGS.marquee($('artist'),t.artist||'');BGS.marquee($('album'),t.album||'');$('badge').textContent=BGS.sourceLabel(t);},{first,inMs:1000});});
+BGS.start();
+</script></body></html>

@@ -1,0 +1,116 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>BGS Overlay · Electric Duo</title>
+<link rel="stylesheet" href="/lib/base.css">
+<style>
+/* Style reference: two LED-suit dancers in neon cowboy hats with gold belts and
+   glowing soles, holding hands, pink + cyan glow, laser beams and a coloured floor
+   reflection (Pinterest pin.it/3wHv3CtnK - a video; refs/pin-7.mp4).
+   Dancers: real 3D rigged humanoids (Quaternius, CC0) driven by CMU motion capture
+   (salsa partners 60/61 recorded together, plus in-unison grooves holding hands). */
+#stage{width:1140px;height:400px}
+#gl{position:absolute;left:170px;top:0;width:800px;height:400px}
+.content{position:absolute;left:240px;top:8px;width:660px;text-align:center;z-index:2}
+.row{display:flex;align-items:center;justify-content:center;gap:16px}
+.art{width:64px;height:64px;border-radius:50%;object-fit:cover;flex:none;box-shadow:0 0 0 2.5px rgba(255,255,255,.85),0 0 18px rgba(var(--c2-rgb),.9),0 0 28px rgba(var(--c1-rgb),.55)}
+.meta{min-width:0;text-align:left;flex:1}
+.k{font:700 11px/1 Inter;letter-spacing:.34em;color:var(--c1);text-shadow:0 0 12px rgba(var(--c1-rgb),.95);display:flex;gap:12px;align-items:center}
+.k .badge{color:var(--c2);letter-spacing:.14em;margin-left:14px;text-shadow:0 0 10px rgba(var(--c2-rgb),.9)}
+.title{margin-top:4px;font:800 30px/1.2 Inter;color:#fff;text-shadow:0 0 16px rgba(var(--c2-rgb),.7),0 0 28px rgba(var(--c1-rgb),.5),0 2px 8px #000}
+.artist{font:500 17px/1.3 Inter;color:rgba(var(--plat-rgb),.9);text-shadow:0 1px 4px #000}
+.prog{margin-top:8px;display:flex;align-items:center;gap:10px}
+.prog span{font:500 11px 'JetBrains Mono';color:rgba(var(--plat-rgb),.75);width:36px}
+.prog span:last-child{text-align:right}
+.bar{flex:1;height:4px;border-radius:3px;background:rgba(255,255,255,.14)}
+.fill{height:100%;border-radius:3px;background:linear-gradient(90deg,var(--c1),var(--c2));box-shadow:0 0 12px rgba(var(--c2-rgb),.9);width:0}
+.content.t-out{animation:o .28s forwards}.content.t-in{animation:i .75s var(--ease)}
+@keyframes o{to{opacity:0;transform:translateY(-16px);filter:blur(6px)}}
+@keyframes i{from{opacity:0;transform:translateY(16px);filter:blur(6px)}}
+</style></head><body>
+<div id="stage" data-w="1140" data-h="400"><div class="root paused-dim">
+ <canvas id="gl"></canvas>
+ <div class="content" id="content">
+  <div class="row"><img class="art" id="art" alt="">
+   <div class="meta"><div class="k"><span>NOW PLAYING</span><span class="badge" id="badge"></span></div>
+    <div class="title mq-box" id="title"></div><div class="artist mq-box" id="artist"></div>
+    <div class="prog"><span id="cur"></span><div class="bar"><div class="fill" id="fill"></div></div><span id="dur"></span></div></div>
+  </div>
+ </div>
+</div></div>
+<script src="/lib/hub.js"></script>
+<script>
+const $=BGS.$;BGS.bindProgress({fill:$('fill'),cur:$('cur'),dur:$('dur')});
+BGS.on('track',(t,p,{first})=>{if(!t)return;
+  BGS.swap($('content'),()=>{BGS.setImg([$('art')],t.art);BGS.marquee($('title'),t.title);BGS.marquee($('artist'),t.artist||'');$('badge').textContent=BGS.sourceLabel(t);},{first});
+  window.__danceTrack&&window.__danceTrack(t,first);
+});
+BGS.start();
+</script>
+<script type="importmap">{"imports":{"three":"/vendor/three/three.module.min.js","three/addons/":"/vendor/three/addons/"}}</script>
+<script type="module">
+import { loadAssets, Dancer, Player, Stage, Reveal, hash, music, glowSprite, neonize, THREE } from '/lib/neon-dance.js';
+const GOLD = '#ffc21a';
+// routines: real salsa partner work (two dancers captured together) and in-unison grooves holding hands
+const ROUTINES = [
+  { clip: 'salsa1', pair: true }, { clip: 'groove' }, { clip: 'salsa2', pair: true }, { clip: 'bounce' }, { clip: 'salsa3', pair: true }, { clip: 'twist' },
+];
+const A = await loadAssets();
+const st = new Stage(document.getElementById('gl'), { width: 800, height: 400, fov: 24, cam: [0, 1.5, 7.4], look: [0, 1.32, 0], dpr: BGS.p('dpr', 1.5), bloom: Number(BGS.p('bloom', 0.7)) });
+const cols = () => { const p = BGS.pal || {}; return [p.c2 || '#ff2bd6', p.c1 || '#22d3ee']; };
+const D = cols().map((c) => new Dancer(A, { outline: c, accent: GOLD, belt: GOLD, hat: 'cowboy', core: 0.38 }));
+D.forEach((d) => st.world.add(d.group));
+const pools = cols().map((c) => st.pool(neonize(c), 0.8, 1.1));
+const goldPool = st.pool(GOLD, 0.45, 0.6);
+const spark = glowSprite(GOLD, 0.3); st.scene.add(spark);
+// laser beams from the rig (not reflected)
+const beamMat = (c) => new THREE.ShaderMaterial({ uniforms: { uC: { value: new THREE.Color(c) }, uI: { value: 0.0 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+  fragmentShader: 'uniform vec3 uC; uniform float uI; varying vec2 vUv; void main(){ float e = 1.0 - abs(vUv.x * 2.0 - 1.0); float k = pow(vUv.y, 1.6) * (0.4 + 0.6 * pow(sin(vUv.x * 3.14159 * 8.0) * 0.5 + 0.5, 6.0)); gl_FragColor = vec4(uC * k * uI, 0.0); }' });
+const beams = [];
+if (BGS.p('lasers', '1') !== '0') for (let i = 0; i < 4; i++) {
+  const g = new THREE.ConeGeometry(0.42, 5.6, 24, 1, true); g.translate(0, -2.8, 0);
+  const m = new THREE.Mesh(g, beamMat(i % 2 ? '#38ff9c' : '#3d7bff')); m.position.set(-1.3 + i * 0.87, 4.9, -1.6); st.scene.add(m); beams.push(m);
+}
+const P = new Player(A, 2), reveal = new Reveal(D);
+let order = ROUTINES.slice(), idx = -1, hold = 0, held = false, burst = 0;
+const spec = (r) => r.pair ? { clip: r.clip, map: [{ src: 0 }, { src: 1 }], pair: true } : { clip: r.clip, map: [{ src: 0, dx: -0.43 }, { src: 0, dx: 0.43 }], pair: false };
+function next(fade) { idx = (idx + 1) % order.length; P.play(spec(order[idx]), fade); }
+window.__danceTrack = (t, first) => {
+  const h = hash(t.key || t.title || ''); const k = h % ROUTINES.length;
+  order = ROUTINES.slice(k).concat(ROUTINES.slice(0, k)); idx = -1;
+  next(first ? 0.01 : 0.7); reveal.start(first ? 0.15 : 0.25); burst = 0;
+};
+if (BGS.track) window.__danceTrack(BGS.track, true); else next(0.01);
+let last = '', T = 0;
+const J = A.J, hp = (o, n) => new THREE.Vector3(o[J[n] * 3], o[J[n] * 3 + 1], o[J[n] * 3 + 2]);
+BGS.onFrame((dtMs) => {
+  const dt = Math.min(0.05, dtMs / 1000), m = music(BGS); T += dt;
+  const c = cols(), key = c.join(); if (key !== last) { last = key; D.forEach((d, i) => d.setColors(c[i])); pools.forEach((p, i) => p.material.uniforms.uC.value.copy(neonize(c[i]))); }
+  P.update(dt, m, () => next(0.8));
+  const out = P.sample(); D.forEach((d, i) => d.pose(out[i]));
+  // hand-hold: which hands are joined in the capture (salsa) / inner hands (unison)
+  const cur = P.current.spec; let sides = ['L', 'R'], want = 1;
+  if (cur.pair) {
+    let best = 9;
+    for (const a of ['L', 'R']) for (const b of ['L', 'R']) {
+      const dd = hp(out[0], (a === 'L' ? 'Left' : 'Right') + 'Hand').distanceTo(hp(out[1], (b === 'L' ? 'Left' : 'Right') + 'Hand'));
+      if (dd < best) { best = dd; sides = [a, b]; }
+    }
+    want = Math.min(1, Math.max(0, (0.42 - best) / 0.2));
+  }
+  hold += (want - hold) * Math.min(1, dt * 10);
+  let jp = null;
+  if (hold > 0.02) {
+    jp = D[0].handPos(sides[0]).add(D[1].handPos(sides[1])).multiplyScalar(0.5);
+    D[0].reach(sides[0], jp, hold); D[1].reach(sides[1], jp, hold);
+  }
+  if (hold > 0.6 && !held) burst = 1; held = hold > 0.6; burst = Math.max(0, burst - dt * 2);
+  spark.visible = !!jp && reveal.t > 0.9;
+  if (jp) { spark.position.copy(jp); const s = 0.2 + 0.14 * m.pulse + 0.4 * burst; spark.scale.setScalar(s * hold); spark.material.opacity = 0.55 + 0.45 * hold; }
+  pools.forEach((p, i) => { p.position.set(out[i][0], 0.002, out[i][2]); p.material.uniforms.uI.value = 1 + m.pulse * 0.6; });
+  goldPool.position.set((out[0][0] + out[1][0]) / 2, 0.002, (out[0][2] + out[1][2]) / 2); goldPool.material.uniforms.uI.value = 0.35 + 0.5 * hold * (0.6 + m.pulse);
+  beams.forEach((b, i) => { b.rotation.z = Math.sin(T * 0.6 + i * 1.7) * 0.32 + (i - 1.5) * 0.12; b.rotation.x = 0.22 + Math.sin(T * 0.4 + i) * 0.1; b.material.uniforms.uI.value = m.playing ? 0.08 + 0.14 * m.pulse : 0.0; });
+  reveal.update(dt, m.pulse);
+  st.render();
+});
+window.__dbg = () => ({ t: P.current.t, rate: P.rate, clip: P.current.spec.clip, layers: P.layers.length, hold });
+window.__danceReady = true;
+</script></body></html>

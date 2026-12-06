@@ -1,0 +1,88 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>BGS Overlay · Bass City</title>
+<link rel="stylesheet" href="/lib/base.css"><link rel="stylesheet" href="/lib/depth.css">
+<style>
+/* Bass City (Depth pack) - a 3D neon city whose buildings are the spectrum, scrolling back like a waterfall, under an orbiting camera
+   BGS / Blu-BGS Studios Aurasonic. Transparent background, sharp at 1080p and 4K
+   (options: res=1080|1440|4k, q=0.5..1, maxdpr=4, motion=reduced|full). */
+#stage{width:1100px;height:420px}
+#gl{width:1100px;height:420px;-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 30%,#000 94%,transparent),linear-gradient(0deg,transparent 0,#000 18%);-webkit-mask-composite:source-in;mask-image:linear-gradient(90deg,transparent 0,#000 30%,#000 94%,transparent),linear-gradient(0deg,transparent 0,#000 18%);mask-composite:intersect}
+.content{position:absolute;left:34px;top:120px;width:400px;padding:16px 20px;background:linear-gradient(135deg,rgba(4,6,16,.82),rgba(4,6,16,.55));border-left:3px solid var(--c1);box-shadow:-6px 0 24px -6px rgba(var(--c1-rgb),.8)}
+.dp-k{color:var(--c1);text-shadow:0 0 10px rgba(var(--c1-rgb),.9)}.dp-k .badge{color:var(--plat)}
+.title{margin-top:10px;font:800 30px/1.2 Inter;color:#fff;text-shadow:0 0 16px rgba(var(--c1-rgb),.6)}
+.artist{font:500 18px/1.35 Inter;color:rgba(var(--plat-rgb),.85)}
+.dp-tm{margin-top:12px;color:rgba(var(--plat-rgb),.8)}.dp-tm .bar i{background:linear-gradient(90deg,var(--c1),var(--c2));box-shadow:0 0 8px var(--c1)}
+.content.t-out{animation:o .3s forwards}.content.t-in{animation:i .8s var(--ease)}
+@keyframes o{to{opacity:0;transform:translateY(-16px)}}@keyframes i{from{opacity:0;transform:translateY(16px)}}
+</style></head><body>
+<div id="stage" data-w="1100" data-h="420"><div class="root paused-dim">
+<canvas id="gl" class="fx"></canvas>
+<div class="content" id="content"><div class="dp-k"><span>NOW PLAYING</span><span class="badge" id="badge"></span></div>
+  <div class="title mq-box" id="title"></div>
+  <div class="artist mq-box" id="artist"></div>
+  <div class="dp-tm"><span id="cur"></span><div class="bar"><i id="sc"></i></div><span id="dur"></span></div></div>
+</div></div>
+<script src="/lib/hub.js"></script><script src="/lib/fx.js"></script>
+<script>
+const $=BGS.$;BGS.bindProgress({scale:$('sc'),cur:$('cur'),dur:$('dur')});
+BGS.on('track',(t,p,{first})=>{if(!t)return;BGS.swap($('content'),()=>{BGS.marquee($('title'),t.title);BGS.marquee($('artist'),t.artist||'');$('badge').textContent=BGS.sourceLabel(t);},{first});});
+
+BGS.start();
+</script>
+<script type="importmap">{"imports":{"three":"/vendor/three/three.module.min.js","three/addons/":"/vendor/three/addons/"}}</script>
+<script type="module">
+import { THREE, makeGL, ADD, palette, damp } from '/lib/depth3d.js';
+const G = makeGL(document.getElementById('gl'), 1100, 420, { fov: 32 });
+const COLS = 18, ROWS = 12, NI = COLS * ROWS;
+const U = { uTime: { value: 0 }, uBeat: { value: 0 }, c1: { value: palette('c1') }, c2: { value: palette('c2') }, c3: { value: palette('c3') } };
+const box = new THREE.BoxGeometry(1, 1, 1); box.translate(0, 0.5, 0);
+const aH = new THREE.InstancedBufferAttribute(new Float32Array(NI), 1), aRow = new THREE.InstancedBufferAttribute(new Float32Array(NI), 1);
+box.setAttribute('aH', aH); box.setAttribute('aRow', aRow);
+const city = new THREE.InstancedMesh(box, new THREE.ShaderMaterial({ uniforms: U, transparent: true, vertexShader: `
+attribute float aH; attribute float aRow; varying vec3 vL; varying vec3 vN; varying float vH; varying float vRow; varying vec3 vW;
+void main(){ vL=position; vN=normal; vH=aH; vRow=aRow; vec4 wp=modelMatrix*instanceMatrix*vec4(position,1.); vW=wp.xyz; gl_Position=projectionMatrix*viewMatrix*wp; }`, fragmentShader: `
+uniform vec3 c1,c2,c3; uniform float uTime,uBeat; varying vec3 vL; varying vec3 vN; varying float vH; varying float vRow; varying vec3 vW;
+void main(){ float top=step(.5,vN.y);
+  vec3 neon=mix(c1,c2,clamp(vH*1.2,0.,1.)); neon=mix(neon,c3,smoothstep(.7,1.,vH));
+  float side=abs(vN.x)>.5?vL.z:vL.x;
+  vec2 cell=vec2(floor(vW.y*6.), floor((side+.5)*4.));
+  float wy=fract(vW.y*6.), wx=fract((side+.5)*4.);
+  float win=step(.3,wy)*step(wy,.72)*step(.22,wx)*step(wx,.78)*(1.-top);
+  float lit=step(.42,fract(sin(dot(cell+vec2(vRow*7.,vL.x*3.+vL.z*5.),vec2(12.9898,78.233)))*43758.5));
+  float shade=abs(vN.x)>.5?.75:1.;
+  vec3 col=vec3(.018,.022,.05)*shade+neon*win*lit*(.55+.6*vH);
+  vec3 a=abs(vL-vec3(0.,.5,0.));
+  float vert=smoothstep(.455,.5,a.x)*smoothstep(.455,.5,a.z);
+  float rim=top*max(smoothstep(.43,.5,a.x),smoothstep(.43,.5,a.z));
+  col=mix(col,neon*1.25,top*.85)+neon*(vert*.9+rim*1.4);
+  col*=1.+uBeat*.35*(1.-smoothstep(0.,2.,vRow));
+  float fog=1.-smoothstep(3.,11.5,vRow);
+  gl_FragColor=vec4(col,.18+.82*fog); }` }), NI);
+G.scene.add(city);
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(30, 22), new THREE.ShaderMaterial({ uniforms: U, ...ADD, vertexShader: 'varying vec3 vW; void main(){ vec4 w=modelMatrix*vec4(position,1.); vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }', fragmentShader: `
+uniform vec3 c1,c2; uniform float uBeat; varying vec3 vW;
+void main(){ vec2 g=abs(fract(vW.xz+.5)-.5); float l=smoothstep(.04,.0,min(g.x,g.y));
+  float fade=exp(-length(vW.xz-vec2(0.,-3.))*.16); vec3 c=mix(c2,c1,.4)*(l*.55+.10)*fade*(1.+uBeat*.5); gl_FragColor=vec4(c,max(c.r,max(c.g,c.b))); }` }));
+ground.rotation.x = -Math.PI / 2; ground.position.y = -0.01; G.scene.add(ground);
+const H = Array.from({ length: ROWS }, () => new Float32Array(COLS));
+const M = new THREE.Matrix4(), S = new THREE.Vector3(), P = new THREE.Vector3(), Qn = new THREE.Quaternion();
+let acc = 0, beat = 0;
+G.camera.setViewOffset(1100, 420, -330, -20, 1100, 420);
+BGS.onFrame((dtMs) => {
+  const dt = dtMs / 1000, t = BGS.clock;
+  acc += dt * (BGS.reduced ? 0.35 : 1);
+  if (acc > 0.11) { acc = 0; H.unshift(H.pop()); const row = H[0]; for (let c = 0; c < COLS; c++) { const v = BGS.bars[1 + Math.floor((c / COLS) * 40)] || 0; row[c] = v; } }
+  for (let r = 0, i = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++, i++) {
+    const v = H[r][c], h = 0.12 + v * 3.4;
+    P.set((c - (COLS - 1) / 2) * 1.0, 0, 3 - r * 1.0); S.set(0.78, h, 0.78); M.compose(P, Qn, S); city.setMatrixAt(i, M);
+    aH.array[i] = v; aRow.array[i] = r;
+  }
+  city.instanceMatrix.needsUpdate = true; aH.needsUpdate = true; aRow.needsUpdate = true;
+  beat = damp(beat, BGS.beat(), 12, dt); U.uBeat.value = beat; U.uTime.value = t;
+  U.c1.value.copy(palette('c1')); U.c2.value.copy(palette('c2')); U.c3.value.copy(palette('c3'));
+  const a = -0.55 + Math.sin(t * 0.12) * 0.35 * (BGS.reduced ? 0.3 : 1);
+  G.camera.position.set(Math.sin(a) * 19.5, 9.5, Math.cos(a) * 19.5 - 2.5); G.camera.lookAt(0, 0.4, -2.5);
+  G.render();
+});
+window.__fxReady = true;
+</script>
+</body></html>

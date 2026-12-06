@@ -1,0 +1,55 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>BGS Overlay · Cyber Glitch</title>
+<link rel="stylesheet" href="/lib/base.css">
+<style>
+#stage{width:780px;height:240px}
+.wrap{position:absolute;left:30px;top:30px;width:720px;height:180px;filter:drop-shadow(0 0 14px rgba(var(--c1-rgb),.8)) drop-shadow(0 0 3px rgba(var(--c3-rgb),.9))}
+.shape{position:absolute;inset:0;clip-path:polygon(0 0,calc(100% - 34px) 0,100% 34px,100% 100%,34px 100%,0 calc(100% - 34px));background:linear-gradient(135deg,var(--c1),var(--c3) 60%,var(--c2))}
+.shape::before{content:"";position:absolute;inset:2.5px;clip-path:polygon(0 0,calc(100% - 33px) 0,100% 33px,100% 100%,33px 100%,0 calc(100% - 33px));background:linear-gradient(135deg,#07080e,#0e1020 70%,#12081a)}
+.inner{position:absolute;inset:2px;clip-path:polygon(0 0,calc(100% - 33px) 0,100% 33px,100% 100%,33px 100%,0 calc(100% - 33px));overflow:hidden}
+.grid{position:absolute;inset:0;background:linear-gradient(rgba(var(--c1-rgb),.07) 1px,transparent 1px) 0 0/100% 18px,linear-gradient(90deg,rgba(var(--c1-rgb),.06) 1px,transparent 1px) 0 0/18px 100%}
+.scanline{position:absolute;left:0;right:0;height:60px;background:linear-gradient(transparent,rgba(var(--c1-rgb),.18),transparent);animation:scanmove 3.6s linear infinite}
+@keyframes scanmove{from{top:-70px}to{top:190px}}
+.content{position:absolute;inset:0;display:flex;align-items:center;gap:22px;padding:0 34px 0 26px}
+.art{position:relative;width:118px;height:118px;flex:none;clip-path:polygon(0 0,calc(100% - 18px) 0,100% 18px,100% 100%,18px 100%,0 calc(100% - 18px));background:var(--c1)}
+.art img{width:100%;height:100%;object-fit:cover;display:block;filter:contrast(1.1) saturate(1.2)}
+.art::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(0deg,rgba(0,0,0,.25) 0 1px,transparent 1px 3px)}
+.meta{flex:1;min-width:0}
+.hud{font:500 11px 'JetBrains Mono';letter-spacing:.18em;color:var(--c1);display:flex;gap:12px}
+.hud b{color:var(--c3);font-weight:500}.hud .badge{margin-left:auto;color:var(--plat);font-family:'JetBrains Mono'}
+.title{margin-top:8px;font:900 33px/1.2 Orbitron,Inter;text-transform:uppercase;letter-spacing:.02em;color:#fff}
+.title .mq-in{text-shadow:-2.5px 0 rgba(var(--c3-rgb),.9),2.5px 0 rgba(var(--c1-rgb),.9)}
+.artist{font:700 20px/1.35 Rajdhani,Inter;letter-spacing:.12em;text-transform:uppercase;color:rgba(var(--plat-rgb),.85)}
+.segs{margin-top:12px;display:flex;gap:3px;align-items:center}
+.segs i{flex:1;height:9px;background:rgba(255,255,255,.12);transform:skewX(-24deg)}
+.segs i.on{background:linear-gradient(var(--c1),var(--c2));box-shadow:0 0 8px rgba(var(--c1-rgb),.9)}
+.segs i.head{background:#fff;box-shadow:0 0 12px 2px var(--c3)}
+.tm{font:500 12px 'JetBrains Mono';color:rgba(var(--plat-rgb),.8);display:flex;justify-content:space-between;margin-top:6px}
+.content.t-out{animation:gout .26s steps(6) forwards}
+.content.t-in{animation:gin .65s steps(1) 1}
+.shape.hit{animation:hit .5s steps(1)}
+@keyframes gout{0%{transform:none}30%{transform:translateX(-14px) skewX(8deg);clip-path:inset(0 0 55% 0)}60%{transform:translateX(18px);clip-path:inset(40% 0 0 0)}100%{opacity:0;transform:translateX(-30px)}}
+@keyframes gin{0%{clip-path:inset(30% 0 40% 0);transform:translateX(-22px);filter:hue-rotate(90deg)}12%{clip-path:inset(0 0 60% 0);transform:translateX(16px)}24%{clip-path:inset(55% 0 0 0);transform:translateX(-10px);filter:hue-rotate(-60deg)}36%{clip-path:inset(10% 0 10% 0);transform:translateX(8px)}50%{clip-path:inset(0);transform:translateX(-4px);filter:none}70%{transform:translateX(3px)}100%{transform:none;clip-path:inset(0)}}
+@keyframes hit{0%{filter:brightness(2.2)}20%{filter:none}40%{filter:brightness(1.8) hue-rotate(40deg)}60%{filter:none}}
+.rgb{position:absolute;inset:0;pointer-events:none;mix-blend-mode:screen;opacity:0}
+.corner{position:absolute;font:500 10px 'JetBrains Mono';color:var(--c3);right:44px;bottom:8px;letter-spacing:.2em}
+</style></head><body>
+<div id="stage" data-w="780" data-h="240"><div class="root paused-dim"><div class="wrap">
+ <div class="shape" id="shape"></div>
+ <div class="inner scan"><div class="grid"></div><div class="scanline"></div>
+  <div class="content" id="content">
+   <div class="art"><img id="art" alt=""></div>
+   <div class="meta"><div class="hud"><span><b>▶</b> NOW_PLAYING</span><span id="idx"></span><span class="badge" id="badge"></span></div>
+    <div class="title mq-box" id="title"></div><div class="artist mq-box" id="artist"></div>
+    <div class="segs" id="segs"></div><div class="tm"><span id="cur"></span><span id="dur"></span></div></div>
+  </div><div class="corner">BGS//AURASONIC//VISUAL_CORE</div></div>
+</div></div></div>
+<script src="/lib/hub.js"></script><script>
+const $=BGS.$,NSEG=32;$('segs').innerHTML='<i></i>'.repeat(NSEG);const segs=[...$('segs').children];
+BGS.bindProgress({cur:$('cur'),dur:$('dur')});let lastOn=-1;
+BGS.onFrame(()=>{const f=BGS.progress().frac,on=Math.floor(f*NSEG);if(on!==lastOn){segs.forEach((s,i)=>{s.className=i<on?'on':i===on?'head':''});lastOn=on}});
+let n=0;function glitchHit(){const s=$('shape');s.classList.remove('hit');void s.offsetWidth;s.classList.add('hit')}
+setInterval(()=>{if(document.body.classList.contains('is-visible')&&Math.random()<.5)glitchHit()},5200);
+BGS.on('track',(t,p,{first})=>{if(!t)return;n++;glitchHit();
+ BGS.swap($('content'),()=>{BGS.setImg([$('art')],t.art);BGS.marquee($('title'),t.title);BGS.marquee($('artist'),t.artist||t.album||'');$('badge').textContent=BGS.sourceLabel(t);$('idx').textContent='#'+String(n).padStart(3,'0');},{first,outMs:260,inMs:650});});
+BGS.start();
+</script></body></html>

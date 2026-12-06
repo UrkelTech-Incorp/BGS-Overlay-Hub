@@ -1,0 +1,75 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>BGS Overlay · Pixel Cloud</title>
+<link rel="stylesheet" href="/lib/base.css"><link rel="stylesheet" href="/lib/depth.css">
+<style>
+/* Pixel Cloud (Depth pack) - the album art rebuilt as a 12,000-point 3D cloud with luminance depth, ripples on the beat and flies apart on track change
+   BGS / Blu-BGS Studios Aurasonic. Transparent background, sharp at 1080p and 4K
+   (options: res=1080|1440|4k, q=0.5..1, maxdpr=4, motion=reduced|full). */
+#stage{width:960px;height:420px}
+#gl{width:500px;height:420px}
+.content{position:absolute;left:500px;top:118px;width:420px}
+.dp-k{color:var(--c2);text-shadow:0 0 10px rgba(var(--c2-rgb),.9)}.dp-k .badge{color:var(--plat)}
+.title{margin-top:10px;font:600 28px/1.25 Michroma,Inter;letter-spacing:-.02em;color:#fff;text-shadow:0 0 18px rgba(var(--c1-rgb),.6),0 2px 8px #000}
+.artist{margin-top:4px;font:500 19px/1.35 Inter;color:rgba(var(--plat-rgb),.9);text-shadow:0 1px 5px #000}
+.dp-tm{margin-top:16px;color:rgba(var(--plat-rgb),.8)}
+.dp-tm .bar{height:2px;background:rgba(255,255,255,.2)}.dp-tm .bar i{background:#fff;box-shadow:0 0 8px #fff,0 0 16px var(--c1)}
+.dots{margin-top:14px;height:8px;background:radial-gradient(circle,rgba(var(--c1-rgb),.9) 1.6px,transparent 2.2px) 0 0/10px 8px;width:220px;-webkit-mask-image:linear-gradient(90deg,#000,transparent);mask-image:linear-gradient(90deg,#000,transparent)}
+.content.t-out{animation:o .35s forwards}.content.t-in{animation:i .9s var(--ease)}
+@keyframes o{to{opacity:0;letter-spacing:.3em;filter:blur(8px)}}@keyframes i{from{opacity:0;filter:blur(10px);transform:translateX(30px)}}
+</style></head><body>
+<div id="stage" data-w="960" data-h="420"><div class="root paused-dim">
+<canvas id="gl" class="fx"></canvas>
+<div class="content" id="content"><div class="dp-k"><span>NOW PLAYING</span><span class="badge" id="badge"></span></div>
+  <div class="title mq-box" id="title"></div>
+  <div class="artist mq-box" id="artist"></div>
+  <div class="dp-tm"><span id="cur"></span><div class="bar"><i id="sc"></i></div><span id="dur"></span></div><div class="dots"></div></div>
+</div></div>
+<script src="/lib/hub.js"></script><script src="/lib/fx.js"></script>
+<script>
+const $=BGS.$;BGS.bindProgress({scale:$('sc'),cur:$('cur'),dur:$('dur')});
+BGS.on('track',(t,p,{first})=>{if(!t)return;BGS.swap($('content'),()=>{BGS.marquee($('title'),t.title);BGS.marquee($('artist'),t.artist||'');$('badge').textContent=BGS.sourceLabel(t);},{first});});
+
+BGS.start();
+</script>
+<script type="importmap">{"imports":{"three":"/vendor/three/three.module.min.js","three/addons/":"/vendor/three/addons/"}}</script>
+<script type="module">
+import { THREE, makeGL, ArtTex, damp } from '/lib/depth3d.js';
+const G = makeGL(document.getElementById('gl'), 500, 420, { fov: 34 });
+G.camera.position.set(0, 0, 6.2);
+const N = 110, art = new ArtTex(256);
+const U = { uArt: { value: art.tex }, uTime: { value: 0 }, uBeat: { value: 0 }, uScatter: { value: 1 }, uPx: { value: 1 } };
+const uv = new Float32Array(N * N * 2), rnd = new Float32Array(N * N * 3);
+for (let y = 0, i = 0; y < N; y++) for (let x = 0; x < N; x++, i++) {
+  uv[i * 2] = (x + .5) / N; uv[i * 2 + 1] = (y + .5) / N;
+  const u = Math.random() * 2 - 1, th = Math.random() * 6.283, r = Math.sqrt(1 - u * u);
+  rnd.set([r * Math.cos(th), u, r * Math.sin(th)], i * 3);
+}
+const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * N * 3), 3));
+g.setAttribute('aUV', new THREE.BufferAttribute(uv, 2)); g.setAttribute('aRnd', new THREE.BufferAttribute(rnd, 3));
+const pts = new THREE.Points(g, new THREE.ShaderMaterial({ uniforms: U, transparent: false, depthWrite: true, vertexShader: `
+uniform sampler2D uArt; uniform float uTime,uBeat,uScatter,uPx; attribute vec2 aUV; attribute vec3 aRnd; varying vec3 vC; varying float vL;
+void main(){ vec3 c=texture2D(uArt,aUV).rgb; float l=dot(c,vec3(.3,.59,.11));
+  vec2 xy=(aUV-.5)*2.7; float rr=length(xy);
+  float wave=sin(rr*7.-uTime*3.2)*0.07*(0.35+uBeat*1.4)*smoothstep(1.9,.0,rr);
+  vec3 p=vec3(xy, (l-.45)*0.95+wave);
+  float del=clamp(uScatter*1.6-(fract(aRnd.x*91.7)*.6),0.,1.); del=del*del*(3.-2.*del);
+  vec3 far=aRnd*(2.6+fract(aRnd.y*37.)*1.6)+vec3(0.,0.,.5);
+  p=mix(p,far,del);
+  vC=c*(1.+0.25*uBeat)+vec3(.03); vL=del;
+  vec4 mv=modelViewMatrix*vec4(p,1.); gl_Position=projectionMatrix*mv;
+  gl_PointSize=(1.55+l*1.25+uBeat*.6)*uPx*(6.2/-mv.z)*(1.+del*.6);
+}`, fragmentShader: `varying vec3 vC; varying float vL; void main(){ vec2 q=gl_PointCoord*2.-1.; float d=dot(q,q); if(d>1.) discard; float shade=1.-d*.35; gl_FragColor=vec4(vC*shade,1.); }` }));
+const grp = new THREE.Group(); grp.add(pts); G.scene.add(grp);
+let beat = 0, scat = 1;
+BGS.onFrame((dt) => {
+  const d = dt / 1000, t = BGS.clock;
+  if (art.poll()) scat = BGS.reduced ? 0.35 : 1;
+  scat = Math.max(0, scat - d * 0.55);
+  U.uScatter.value = scat; beat = damp(beat, BGS.beat(), 12, d);
+  U.uTime.value = t; U.uBeat.value = beat; U.uPx.value = G.renderer.getPixelRatio();
+  const sw = BGS.reduced ? 0.3 : 1;
+  grp.rotation.y = Math.sin(t * 0.42) * 0.55 * sw; grp.rotation.x = Math.sin(t * 0.29) * 0.18 * sw - 0.08;
+  G.render();
+});
+window.__fxReady = true;
+</script>
+</body></html>

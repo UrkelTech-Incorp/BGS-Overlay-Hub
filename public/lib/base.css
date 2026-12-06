@@ -1,0 +1,45 @@
+/* BGS Overlay Hub — shared styles. Palette 1: Savage Red #D30000, Electric Blue #007FFF,
+   Psychedelic Purple #DF00FF, Platinum #E5E4E2. */
+@font-face{font-family:Inter;font-weight:400;src:url(/fonts/inter-400.woff2) format('woff2')}
+@font-face{font-family:Inter;font-weight:500;src:url(/fonts/inter-500.woff2) format('woff2')}
+@font-face{font-family:Inter;font-weight:600;src:url(/fonts/inter-600.woff2) format('woff2')}
+@font-face{font-family:Inter;font-weight:700;src:url(/fonts/inter-700.woff2) format('woff2')}
+@font-face{font-family:Michroma;font-weight:400;src:url(/fonts/michroma-400.woff2) format('woff2')}
+@font-face{font-family:'JetBrains Mono';font-weight:500;src:url(/fonts/jetbrains-mono-500.woff2) format('woff2')}
+@font-face{font-family:Orbitron;font-weight:400 900;src:url(/fonts/orbitron-var.ttf) format('truetype')}
+@font-face{font-family:Rajdhani;font-weight:700;src:url(/fonts/Rajdhani-Bold.ttf) format('truetype')}
+
+:root{
+  --c1:#007FFF;--c2:#DF00FF;--c3:#D30000;
+  --c1-rgb:0,127,255;--c2-rgb:223,0,255;--c3-rgb:211,0,0;
+  --dark:#05060A;--dark-rgb:5,6,10;
+  --plat:#E5E4E2;--plat-rgb:229,228,226;--chrome-hi:#ffffff;--chrome-lo:#6b7280;
+  --ease:cubic-bezier(.2,.8,.2,1);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:100%;height:100%;overflow:hidden;background:transparent;font-family:Inter,'Segoe UI',system-ui,sans-serif;color:var(--plat);-webkit-font-smoothing:antialiased}
+#stage{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform}
+/* preview backdrops (only when you add &bg=checker or &bg=dark — never in OBS) */
+body.bg-checker{background:repeating-conic-gradient(#2a2d36 0 25%,#1d2028 0 50%) 0 0/32px 32px}
+body.bg-dark{background:radial-gradient(1200px 700px at 30% 20%,#161a2b,#07080d)}
+body.bg-stream{background:linear-gradient(135deg,#0b1020,#1a0f2e 45%,#2a0a14)}
+
+/* overlay shown / hidden */
+.root{opacity:0;transform:translateY(24px) scale(.96);transition:opacity .6s var(--ease),transform .7s var(--ease);width:100%;height:100%;position:relative}
+body.is-visible .root{opacity:1;transform:none}
+body:not(.is-playing) .paused-dim{filter:saturate(.55) brightness(.8)}
+
+/* marquee: long text scrolls, with soft edge fade */
+.mq-box{overflow:hidden;white-space:nowrap;position:relative}
+.mq-in{display:inline-block;will-change:transform}
+.mq-box.mq{-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 14px,#000 calc(100% - 14px),transparent 100%);mask-image:linear-gradient(90deg,transparent 0,#000 14px,#000 calc(100% - 14px),transparent 100%)}
+
+/* animated border angle (neon rotating edge) */
+@property --ang{syntax:'<angle>';inherits:false;initial-value:0deg}
+@keyframes spin-ang{to{--ang:360deg}}
+@keyframes sweep{from{transform:translateX(-130%) skewX(-20deg)}to{transform:translateX(330%) skewX(-20deg)}}
+@keyframes eq{0%,100%{transform:scaleY(.25)}50%{transform:scaleY(1)}}
+@keyframes spin{to{transform:rotate(360deg)}}
+.mono{font-family:'JetBrains Mono',ui-monospace,monospace}
+.scan::after{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(255,255,255,.035) 0 1px,transparent 1px 3px);mix-blend-mode:overlay;border-radius:inherit}
+.badge{font:600 11px/1 Inter,sans-serif;letter-spacing:.14em;text-transform:uppercase;opacity:.75}

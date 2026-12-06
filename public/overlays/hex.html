@@ -1,0 +1,52 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>BGS Overlay · Hex Tunnel</title>
+<link rel="stylesheet" href="/lib/base.css">
+<style>
+/* Style reference: neon hexagon tunnel (blue / cyan / magenta rings) from the Pinterest refs */
+#stage{width:800px;height:300px}
+canvas{position:absolute;left:0;top:0;width:800px;height:300px}
+.content{position:absolute;left:120px;top:60px;width:560px;height:180px;display:flex;align-items:center;gap:26px}
+.art{position:relative;width:128px;height:128px;flex:none;filter:drop-shadow(0 0 10px #22d3ee) drop-shadow(0 0 22px rgba(255,43,214,.7))}
+.art div{position:absolute;inset:0;background:linear-gradient(135deg,#22d3ee,#ff2bd6);clip-path:polygon(25% 3%,75% 3%,100% 50%,75% 97%,25% 97%,0 50%)}
+.art img{position:absolute;inset:3px;width:calc(100% - 6px);height:calc(100% - 6px);object-fit:cover;clip-path:polygon(25% 3%,75% 3%,100% 50%,75% 97%,25% 97%,0 50%)}
+.meta{flex:1;min-width:0}
+.k{font:700 12px/1 Orbitron;letter-spacing:.32em;color:#22d3ee;text-shadow:0 0 12px #22d3ee;display:flex;gap:12px}.k .badge{margin-left:auto;color:#ff8ae8;font-family:Inter;letter-spacing:.14em}
+.title{margin-top:8px;font:700 30px/1.3 Orbitron,Inter;color:#fff;text-shadow:0 0 18px rgba(34,211,238,.8),0 0 4px rgba(34,211,238,.9)}
+.artist{font:600 20px/1.35 Rajdhani,Inter;letter-spacing:.14em;text-transform:uppercase;color:#ff9df0;text-shadow:0 0 12px rgba(255,43,214,.8)}
+.tm{margin-top:8px;font:500 12px 'JetBrains Mono';color:#bfe9ff;display:flex;gap:12px;align-items:center}
+.tm .bar{flex:1;height:4px;background:rgba(34,211,238,.2);border-radius:2px}.tm .bar i{display:block;height:100%;border-radius:2px;background:linear-gradient(90deg,#22d3ee,#3b6bff,#ff2bd6);box-shadow:0 0 10px #22d3ee}
+.content.t-out{animation:o .3s forwards}.content.t-in{animation:i .8s var(--ease)}
+@keyframes o{to{opacity:0;transform:scale(1.15);filter:blur(6px)}}@keyframes i{from{opacity:0;transform:scale(.8);filter:blur(6px)}}
+</style></head><body>
+<div id="stage" data-w="800" data-h="300"><div class="root paused-dim">
+ <canvas id="cv" width="1600" height="600"></canvas>
+ <div class="content" id="content"><div class="art"><div></div><img id="art" alt=""></div>
+  <div class="meta"><div class="k"><span>NOW PLAYING</span><span class="badge" id="badge"></span></div><div class="title mq-box" id="title"></div><div class="artist mq-box" id="artist"></div>
+   <div class="tm"><span id="cur"></span><div class="bar"><i id="sc" style="width:100%;transform-origin:left"></i></div><span id="dur"></span></div></div></div>
+</div></div>
+<script src="/lib/hub.js"></script><script>
+const $=BGS.$;BGS.bindProgress({scale:$('sc'),cur:$('cur'),dur:$('dur')});
+const cv=$('cv'),cx=cv.getContext('2d');const CXX=400,CYY=150,W=720,H=220,IN=58;
+function hex(s,dx=0,dy=0){const w=W*s/2,h=H*s/2,i=IN*s;cx.beginPath();cx.moveTo(CXX-w+i+dx,CYY-h+dy);cx.lineTo(CXX+w-i+dx,CYY-h+dy);cx.lineTo(CXX+w+dx,CYY+dy);cx.lineTo(CXX+w-i+dx,CYY+h+dy);cx.lineTo(CXX-w+i+dx,CYY+h+dy);cx.lineTo(CXX-w+dx,CYY+dy);cx.closePath();}
+let burst=0;
+BGS.onFrame((dt,now)=>{cx.setTransform(2,0,0,2,0,0);cx.clearRect(0,0,800,300);const pulse=BGS.audio.pulse||0,playing=BGS.track&&BGS.track.playing;burst=Math.max(0,burst-dt/900);
+ // panel
+ hex(1);const g=cx.createRadialGradient(CXX,CYY,10,CXX,CYY,380);g.addColorStop(0,'rgba(10,26,90,.93)');g.addColorStop(1,'rgba(2,4,24,.96)');cx.fillStyle=g;cx.fill();
+ cx.save();hex(.985);cx.clip();
+ // tunnel: rings travel outward
+ const sp=(playing?.00022:.00005)*(1+pulse*1.2+burst*6);
+ for(let k=0;k<7;k++){const ph=((now*sp)+k/7)%1,s=.08+ph*.95;hex(s);cx.lineWidth=1+ph*2.2;
+  cx.strokeStyle=['#22d3ee','#3b6bff','#ff2bd6'][k%3];cx.globalAlpha=Math.sin(ph*Math.PI)*.55*(.7+pulse*.5);cx.shadowColor=cx.strokeStyle;cx.shadowBlur=14;cx.stroke();}
+ cx.restore();cx.globalAlpha=1;
+ // darken centre-left to keep text legible
+ hex(1);const d=cx.createLinearGradient(80,0,720,0);d.addColorStop(0,'rgba(0,0,10,.55)');d.addColorStop(1,'rgba(0,0,10,.35)');cx.fillStyle=d;cx.fill();
+ // static neon frames (outer cyan, mid magenta, inner blue) like the tunnel reference
+ const frames=[[1,'#22d3ee',3.2,22],[.955,'#ff2bd6',2,16],[.915,'#3b6bff',1.5,12]];
+ for(const [s,c,lw,bl] of frames){hex(s);cx.strokeStyle=c;cx.lineWidth=lw;cx.shadowColor=c;cx.shadowBlur=bl+pulse*14+burst*30;cx.globalAlpha=1;cx.stroke();}
+ cx.shadowBlur=0;
+ // corner diamonds
+ for(const [x,y] of [[CXX-W/2+IN,CYY-H/2],[CXX+W/2-IN,CYY-H/2],[CXX-W/2+IN,CYY+H/2],[CXX+W/2-IN,CYY+H/2]]){cx.fillStyle='#fff';cx.shadowColor='#22d3ee';cx.shadowBlur=12;cx.beginPath();cx.arc(x,y,3.2,0,6.283);cx.fill();}cx.shadowBlur=0;
+});
+BGS.on('track',(t,p,{first})=>{if(!t)return;burst=1;
+ BGS.swap($('content'),()=>{BGS.setImg([$('art')],t.art);BGS.marquee($('title'),t.title);BGS.marquee($('artist'),t.artist||'');$('badge').textContent=BGS.sourceLabel(t);},{first});});
+BGS.start();
+</script></body></html>

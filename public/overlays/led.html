@@ -1,0 +1,64 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>BGS Overlay · LED Marquee</title>
+<link rel="stylesheet" href="/lib/base.css"><link rel="stylesheet" href="/lib/depth.css">
+<style>
+/* LED Marquee (Depth pack) - a tilted 3D dot-matrix LED sign with a chrome bezel: the title scrolls in LEDs over a live LED spectrum
+   BGS / Blu-BGS Studios Aurasonic. Transparent background, sharp at 1080p and 4K
+   (options: res=1080|1440|4k, q=0.5..1, maxdpr=4, motion=reduced|full). */
+#stage{width:1280px;height:250px}
+.wrap{position:absolute;left:0;top:0;width:1280px;height:190px;perspective:1300px;perspective-origin:40% 30%}
+.board{position:absolute;left:46px;top:14px;width:1188px;height:166px;transform-style:preserve-3d;transform:rotateX(12deg) rotateY(-8deg);will-change:transform;
+ -webkit-box-reflect:below 8px linear-gradient(transparent 62%,rgba(255,255,255,.22))}
+.bezel{position:absolute;inset:0;border-radius:14px;background:linear-gradient(180deg,#f3f5f8,#8c93a1 18%,#2a2e36 50%,#9aa1ae 82%,#eef0f4);box-shadow:0 0 0 1px #000,0 14px 30px rgba(0,0,0,.55),0 0 36px rgba(var(--c1-rgb),.35)}
+.side{position:absolute;left:0;right:0;bottom:0;height:20px;transform-origin:50% 100%;transform:rotateX(-90deg);background:linear-gradient(180deg,#5a606c,#1a1c22);border-radius:0 0 14px 14px}
+.screen{position:absolute;left:9px;top:9px;width:1170px;height:148px;border-radius:7px;background:#020204;box-shadow:inset 0 0 14px #000}
+#led{left:0;top:0;width:1170px;height:148px;border-radius:7px}
+.screen::after{content:"";position:absolute;inset:0;border-radius:7px;background:linear-gradient(170deg,rgba(255,255,255,.14),transparent 30%);pointer-events:none}
+.content{position:absolute;left:70px;top:198px;width:1140px;display:flex;align-items:center;gap:18px;color:var(--plat)}
+.content .artist{flex:1;font:700 20px/1.2 Rajdhani,Inter;letter-spacing:.2em;text-transform:uppercase;color:#fff;text-shadow:0 0 10px rgba(var(--c2-rgb),.9),0 1px 4px #000}
+.content .title{position:absolute;opacity:0;width:10px;pointer-events:none}
+.content .dp-k{color:var(--c1);text-shadow:0 0 8px rgba(var(--c1-rgb),.9)}
+.content .dp-tm{width:340px;color:rgba(var(--plat-rgb),.85);text-shadow:0 1px 3px #000}.dp-tm .bar i{background:linear-gradient(90deg,var(--c1),var(--c2))}
+.content.t-out{animation:o .25s forwards}.content.t-in{animation:i .6s var(--ease)}
+@keyframes o{to{opacity:0}}@keyframes i{from{opacity:0;transform:translateY(8px)}}
+</style></head><body>
+<div id="stage" data-w="1280" data-h="250"><div class="root paused-dim">
+<div class="wrap"><div class="board" id="board"><div class="side"></div><div class="bezel"></div><div class="screen"><canvas id="led" class="fx"></canvas></div></div></div>
+<div class="content" id="content"><div class="dp-k"><span id="badge" class="badge"></span></div><div class="artist mq-box" id="artist"></div><div class="title" id="title"></div>
+ <div class="dp-tm"><span id="cur"></span><div class="bar"><i id="sc"></i></div><span id="dur"></span></div></div>
+</div></div>
+<script src="/lib/hub.js"></script><script src="/lib/fx.js"></script>
+<script>
+const $=BGS.$;BGS.bindProgress({scale:$('sc'),cur:$('cur'),dur:$('dur')});
+BGS.on('track',(t,p,{first})=>{if(!t)return;BGS.swap($('content'),()=>{BGS.marquee($('title'),t.title);BGS.marquee($('artist'),t.artist||'');$('badge').textContent=BGS.sourceLabel(t);},{first});});
+const CW=1170,CH=148,COLS=180,ROWS=22,PX=CW/COLS,PY=CH/ROWS;
+const cv=$('led'),cx=cv.getContext('2d');const FIT=BGS.fitCanvas(cv,CW,CH);
+const tc=document.createElement('canvas');tc.height=ROWS;const tx=tc.getContext('2d',{willReadFrequently:true});
+let mask=null,mw=0,flash=0,lastPh=0,swapT=1;
+function raster(text){const f='700 19px Rajdhani, Inter';tx.font=f;const w=Math.ceil(tx.measureText(text).width)+4;tc.width=Math.max(COLS,w);tx.font=f;tx.clearRect(0,0,tc.width,ROWS);tx.fillStyle='#fff';tx.textBaseline='middle';tx.fillText(text.toUpperCase(),2,ROWS/2+1);
+ const d=tx.getImageData(0,0,tc.width,ROWS).data;mask=new Uint8Array(tc.width*ROWS);for(let i=0;i<mask.length;i++)mask[i]=d[i*4+3]>120?1:0;mw=w;}
+document.fonts&&document.fonts.load('700 19px Rajdhani');
+BGS.on('track',(t)=>{if(!t)return;swapT=0;setTimeout(()=>raster((t.title||'')+'   ·   '+(t.artist||'')),250);});
+const rgb=(k)=>(BGS.pal&&BGS.pal[k+'rgb'])||[0,200,255];
+BGS.onFrame((dt,now)=>{const s=FIT.s;cx.setTransform(s,0,0,s,0,0);cx.clearRect(0,0,CW,CH);
+ const a=BGS.audio,on=BGS.track&&BGS.track.playing&&BGS.p('beat','auto')!=='off';if(on&&a.beatPhase<lastPh)flash=1;lastPh=a.beatPhase;flash=Math.max(0,flash-dt/(BGS.reduced?1200:240));
+ swapT=Math.min(1,swapT+dt/700);
+ const c1=rgb('c1'),c2=rgb('c2'),c3=rgb('c3'),t=BGS.clock;
+ let off=0;if(mask&&mw>COLS){off=Math.floor((t*22)%(mw+30))-12;}else if(mask){off=-Math.floor((COLS-mw)/2);}
+ const r=Math.min(PX,PY)*.36;
+ for(let x=0;x<COLS;x++){const bh=Math.round((BGS.bars[1+Math.floor(x/COLS*44)]||0)*ROWS*.85);const g=x/COLS;
+  const mix=(p,q,k)=>p.map((v,i)=>v+(q[i]-v)*k);const hueK=(g+t*.08)%1;const col=hueK<.5?mix(c1,c2,hueK*2):mix(c2,c3,(hueK-.5)*2);
+  for(let y=0;y<ROWS;y++){const sx=x+off;let lit=0;
+   if(mask&&sx>=0&&sx<tc.width&&mask[y*tc.width+sx])lit=1;
+   // wipe-in on track change: columns light up left to right
+   if(lit&&x/COLS>swapT*1.15)lit=0;
+   const spec=ROWS-1-y<bh;const px=x*PX+PX/2,py=y*PY+PY/2;
+   if(lit){const b=1+flash*.25;cx.fillStyle=`rgba(${Math.min(255,col[0]*.5+127*b)|0},${Math.min(255,col[1]*.5+127*b)|0},${Math.min(255,col[2]*.5+127*b)|0},1)`;cx.beginPath();cx.arc(px,py,r*1.05,0,6.283);cx.fill();
+    cx.fillStyle=`rgba(${col.map(v=>v|0).join(',')},.28)`;cx.beginPath();cx.arc(px,py,r*2.1,0,6.283);cx.fill();}
+   else if(spec){cx.fillStyle=`rgba(${col.map(v=>v|0).join(',')},${(.30+flash*.15).toFixed(2)})`;cx.beginPath();cx.arc(px,py,r,0,6.283);cx.fill();}
+   else{cx.fillStyle='rgba(255,255,255,.07)';cx.beginPath();cx.arc(px,py,r*.9,0,6.283);cx.fill();}
+  }}
+ const sw=BGS.reduced?.25:1;$('board').style.transform=`rotateX(${(12+Math.sin(t*.35)*3*sw).toFixed(2)}deg) rotateY(${(-8+Math.sin(t*.27)*5*sw).toFixed(2)}deg) translateZ(${(flash*6*sw).toFixed(1)}px)`;
+});
+BGS.start();
+</script>
+</body></html>

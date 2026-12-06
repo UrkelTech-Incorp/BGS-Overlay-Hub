@@ -1,0 +1,9 @@
+/* shared look for the Depth pack (13 3D overlays). Every style overrides what it needs. */
+.dp-k{font:700 11px/1 Orbitron,Inter;letter-spacing:.38em;text-transform:uppercase;display:flex;gap:12px;align-items:center}
+.dp-k .badge{margin-left:auto;letter-spacing:.16em}
+.dp-brand{font:600 10px/1 Michroma,Inter;letter-spacing:.3em;opacity:.7;text-transform:uppercase}
+.dp-tm{font:500 12px 'JetBrains Mono',monospace;display:flex;gap:10px;align-items:center}
+.dp-tm .bar{flex:1;height:4px;border-radius:2px;background:rgba(255,255,255,.14);overflow:hidden}
+.dp-tm .bar i{display:block;height:100%;width:100%;transform-origin:left;transform:scaleX(0)}
+canvas.fx{position:absolute;left:0;top:0;pointer-events:none}
+html.reduced .mq-in{animation-duration:0s!important}

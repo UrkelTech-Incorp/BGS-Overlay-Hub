@@ -1,0 +1,86 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>BGS Overlay · Planet Orbit</title>
+<link rel="stylesheet" href="/lib/base.css"><link rel="stylesheet" href="/lib/depth.css">
+<style>
+/* Planet Orbit (Depth pack) - the album art wrapped on a lit 3D planet with an atmosphere and a 7,000-particle ring whose lanes follow the spectrum
+   BGS / Blu-BGS Studios Aurasonic. Transparent background, sharp at 1080p and 4K
+   (options: res=1080|1440|4k, q=0.5..1, maxdpr=4, motion=reduced|full). */
+#stage{width:640px;height:640px}
+#gl{width:640px;height:640px}
+.content{position:absolute;left:70px;top:478px;width:500px;text-align:center}
+.dp-k{justify-content:center;color:var(--c3);filter:brightness(1.3);text-shadow:0 0 10px rgba(var(--c3-rgb),.9)}.dp-k .badge{margin-left:0;color:var(--plat)}
+.title{margin-top:8px;font:700 28px/1.25 Orbitron,Inter;color:#fff;text-shadow:0 0 18px rgba(var(--c1-rgb),.75),0 2px 6px #000}
+.artist{font:500 18px/1.35 Inter;letter-spacing:.06em;color:rgba(var(--plat-rgb),.88);text-shadow:0 1px 5px #000}
+.dp-tm{margin:12px auto 0;width:380px;color:rgba(var(--plat-rgb),.8)}.dp-tm .bar{height:3px}.dp-tm .bar i{background:linear-gradient(90deg,var(--c2),var(--c3));box-shadow:0 0 8px var(--c3)}
+.content.t-out{animation:o .35s forwards}.content.t-in{animation:i .9s var(--ease)}
+@keyframes o{to{opacity:0;transform:scale(.7)}}@keyframes i{from{opacity:0;transform:scale(1.3)}}
+</style></head><body>
+<div id="stage" data-w="640" data-h="640"><div class="root paused-dim">
+<canvas id="gl" class="fx"></canvas>
+<div class="content" id="content"><div class="dp-k"><span>NOW PLAYING</span><span class="badge" id="badge"></span></div>
+  <div class="title mq-box" id="title"></div>
+  <div class="artist mq-box" id="artist"></div>
+  <div class="dp-tm"><span id="cur"></span><div class="bar"><i id="sc"></i></div><span id="dur"></span></div></div>
+</div></div>
+<script src="/lib/hub.js"></script><script src="/lib/fx.js"></script>
+<script>
+const $=BGS.$;BGS.bindProgress({scale:$('sc'),cur:$('cur'),dur:$('dur')});
+BGS.on('track',(t,p,{first})=>{if(!t)return;BGS.swap($('content'),()=>{BGS.marquee($('title'),t.title);BGS.marquee($('artist'),t.artist||'');$('badge').textContent=BGS.sourceLabel(t);},{first});});
+
+BGS.start();
+</script>
+<script type="importmap">{"imports":{"three":"/vendor/three/three.module.min.js","three/addons/":"/vendor/three/addons/"}}</script>
+<script type="module">
+import { THREE, makeGL, ADD, ArtTex, palette, POINT_FRAG, damp } from '/lib/depth3d.js';
+const G = makeGL(document.getElementById('gl'), 640, 640, { fov: 36 });
+const art = new ArtTex(512); art.tex.wrapS = THREE.RepeatWrapping;
+const U = { uArt: { value: art.tex }, uTime: { value: 0 }, uBeat: { value: 0 }, uPx: { value: 1 }, uBars: { value: new Float32Array(24) }, c1: { value: palette('c1') }, c2: { value: palette('c2') }, c3: { value: palette('c3') } };
+const world = new THREE.Group(); world.position.y = 0.62; G.scene.add(world);
+const planet = new THREE.Mesh(new THREE.SphereGeometry(1.0, 96, 64), new THREE.ShaderMaterial({ uniforms: U, vertexShader: `
+varying vec2 vUv; varying vec3 vN; varying vec3 vV; void main(){ vUv=uv; vN=normalize(normalMatrix*normal); vec4 mv=modelViewMatrix*vec4(position,1.); vV=-mv.xyz; gl_Position=projectionMatrix*mv; }`, fragmentShader: `
+uniform sampler2D uArt; uniform vec3 c1; uniform float uBeat; varying vec2 vUv; varying vec3 vN; varying vec3 vV;
+void main(){ vec3 n=normalize(vN), v=normalize(vV); vec3 L=normalize(vec3(-.55,.45,.7));
+  vec3 tex=texture2D(uArt,vec2(vUv.x*2.,vUv.y)).rgb;
+  float d=max(dot(n,L),0.); float fr=pow(1.-max(dot(n,v),0.),3.);
+  vec3 col=tex*(.10+1.05*d)+c1*fr*(1.1+uBeat*.6)+vec3(1.)*pow(max(dot(reflect(-L,n),v),0.),24.)*.25;
+  gl_FragColor=vec4(col,1.); }` }));
+world.add(planet);
+world.add(new THREE.Mesh(new THREE.SphereGeometry(1.22, 64, 48), new THREE.ShaderMaterial({ uniforms: U, ...ADD, side: THREE.BackSide, vertexShader: 'varying vec3 vN; void main(){ vN=normalize(normalMatrix*normal); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: `
+uniform vec3 c1; uniform float uBeat; varying vec3 vN; void main(){ float k=pow(clamp(.72+vN.z,0.,1.),5.)*(1.+uBeat*.5)*1.3; vec3 c=c1*k; gl_FragColor=vec4(c,clamp(k,0.,1.)); }` })));
+// ring particles
+const NR = 7000, rd = new Float32Array(NR * 3);
+for (let i = 0; i < NR; i++) { let r = 1.42 + Math.pow(Math.random(), 0.8) * 1.15; if (r > 1.9 && r < 1.98) r += 0.1; rd.set([r, Math.random() * 6.283, (Math.random() - 0.5) * 0.035], i * 3); }
+const rg = new THREE.BufferGeometry(); rg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(NR * 3), 3)); rg.setAttribute('aD', new THREE.BufferAttribute(rd, 3));
+const ring = new THREE.Points(rg, new THREE.ShaderMaterial({ uniforms: U, ...ADD, depthTest: true, fragmentShader: POINT_FRAG, vertexShader: `
+uniform float uTime,uPx,uBeat; uniform float uBars[24]; uniform vec3 c2,c3; attribute vec3 aD; varying vec3 vC; varying float vA;
+void main(){ float r=aD.x; float a=aD.y+uTime*.55*pow(1.42/r,1.5);
+  vec3 p=vec3(cos(a)*r,aD.z,sin(a)*r);
+  int lane=int(clamp((r-1.42)/1.2*24.,0.,23.)); float b=uBars[lane];
+  float f=(r-1.42)/1.2; vC=mix(c2,c3,f)*1.25+vec3(.25);
+  vA=(.28+b*1.1+uBeat*.25)*(.55+.45*sin(r*40.));
+  vec4 mv=modelViewMatrix*vec4(p,1.); gl_Position=projectionMatrix*mv; gl_PointSize=(1.5+b*1.4)*uPx*(6./-mv.z); }` }));
+ring.rotation.set(-0.38, 0, 0.3); world.add(ring);
+// stars + a small glowing moon
+const NS = 320, sp = new Float32Array(NS * 3); for (let i = 0; i < NS; i++) { const u = Math.random() * 2 - 1, th = Math.random() * 6.283, rr = Math.sqrt(1 - u * u); sp.set([rr * Math.cos(th) * 14, u * 14, -Math.abs(rr * Math.sin(th)) * 14 - 2], i * 3); }
+const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(sp, 3));
+G.scene.add(new THREE.Points(sg, new THREE.ShaderMaterial({ uniforms: U, ...ADD, fragmentShader: POINT_FRAG, vertexShader: `
+uniform float uTime,uPx; varying vec3 vC; varying float vA; void main(){ vC=vec3(.85,.9,1.); vA=.35+.35*sin(uTime*2.+position.x*7.+position.y*3.);
+ float fade=smoothstep(0.,4.,length(position.xy)); vA*=fade; vec4 mv=modelViewMatrix*vec4(position,1.); gl_Position=projectionMatrix*mv; gl_PointSize=1.6*uPx; }` })));
+const moon = new THREE.Mesh(new THREE.SphereGeometry(0.11, 32, 16), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+const mg = new THREE.BufferGeometry(); mg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(3), 3));
+const halo = new THREE.Points(mg, new THREE.ShaderMaterial({ uniforms: U, ...ADD, fragmentShader: POINT_FRAG, vertexShader: 'uniform float uPx; uniform vec3 c3; varying vec3 vC; varying float vA; void main(){ vC=c3*1.3; vA=.8; vec4 mv=modelViewMatrix*vec4(position,1.); gl_Position=projectionMatrix*mv; gl_PointSize=46.*uPx*(1./-mv.z)*6.; }' }));
+moon.add(halo); world.add(moon);
+let beat = 0;
+BGS.onFrame((dtMs) => {
+  const dt = dtMs / 1000, t = BGS.clock; art.poll();
+  for (let i = 0; i < 24; i++) U.uBars.value[i] = BGS.bars[1 + Math.floor(i * 1.8)] || 0;
+  beat = damp(beat, BGS.beat(), 12, dt); U.uBeat.value = beat; U.uTime.value = t; U.uPx.value = G.renderer.getPixelRatio();
+  U.c1.value.copy(palette('c1')); U.c2.value.copy(palette('c2')); U.c3.value.copy(palette('c3')); moon.material.color.copy(palette('c3')).lerp(new THREE.Color(1, 1, 1), 0.5);
+  planet.rotation.y = t * 0.18;
+  const ma = t * 0.5; moon.position.set(Math.cos(ma) * 2.85, Math.sin(ma) * 0.75, Math.sin(ma) * 2.85);
+  const sw = BGS.reduced ? 0.3 : 1;
+  G.camera.position.set(Math.sin(t * 0.13) * 1.2 * sw, 1.15 + Math.sin(t * 0.21) * 0.35 * sw, 6.9); G.camera.lookAt(0, 0.62, 0);
+  G.render();
+});
+window.__fxReady = true;
+</script>
+</body></html>
