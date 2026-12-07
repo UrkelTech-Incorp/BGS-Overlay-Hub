@@ -11,7 +11,8 @@
 .f img{width:100%;height:100%;object-fit:cover;display:block;opacity:.96}
 .f::after{content:"";position:absolute;inset:0;background:linear-gradient(135deg,rgba(255,255,255,.28),transparent 38%,transparent 70%,rgba(var(--c2-rgb),.25))}
 .f1{transform:translateZ(75px)}.f2{transform:rotateY(90deg) translateZ(75px)}.f3{transform:rotateY(180deg) translateZ(75px)}.f4{transform:rotateY(-90deg) translateZ(75px)}
-.f5{transform:rotateX(90deg) translateZ(75px);background:linear-gradient(135deg,var(--c1),var(--c2));display:flex;align-items:center;justify-content:center;font:900 30px Orbitron;color:#fff;text-shadow:0 0 10px #fff}
+.f5{transform:rotateX(90deg) translateZ(75px);background:linear-gradient(135deg,var(--c1),var(--c2))}
+.f5 .bgs-mark{position:absolute;right:8px;bottom:4px;z-index:3;font:900 22px Orbitron;color:#fff;text-shadow:0 0 8px #000,0 0 12px #fff}
 .f6{transform:rotateX(-90deg) translateZ(75px);background:radial-gradient(circle,var(--c2),#05060a 70%)}
 .floor{position:absolute;left:-10px;top:205px;width:290px;height:290px;transform:rotateX(90deg);transform-origin:50% 0;border-radius:50%;
  background:radial-gradient(circle,rgba(var(--c1-rgb),.55) 0,rgba(var(--c1-rgb),.18) 30%,transparent 62%),repeating-radial-gradient(circle,transparent 0 18px,rgba(var(--c2-rgb),.35) 18px 19px,transparent 19px 36px);
@@ -29,7 +30,7 @@
 <div id="stage" data-w="780" data-h="300"><div class="root paused-dim">
 <div class="scene"><div class="floor" id="floor"></div><div class="cube" id="cube">
  <div class="f f1"><img class="ai" alt=""></div><div class="f f2"><img class="ai" alt=""></div><div class="f f3"><img class="ai" alt=""></div><div class="f f4"><img class="ai" alt=""></div>
- <div class="f f5">BGS</div><div class="f f6"></div></div></div>
+ <div class="f f5"><img class="ai" alt=""><span class="bgs-mark">BGS</span></div><div class="f f6"></div></div></div>
 <div class="content" id="content"><div class="dp-k"><span>NOW PLAYING</span><span class="badge" id="badge"></span></div>
   <div class="title mq-box" id="title"></div>
   <div class="artist mq-box" id="artist"></div>
@@ -39,8 +40,8 @@
 <script>
 const $=BGS.$;BGS.bindProgress({scale:$('sc'),cur:$('cur'),dur:$('dur')});
 BGS.on('track',(t,p,{first})=>{if(!t)return;BGS.swap($('content'),()=>{BGS.marquee($('title'),t.title);BGS.marquee($('artist'),t.artist||'');$('badge').textContent=BGS.sourceLabel(t);},{first});});
-const faces=[...document.querySelectorAll('.ai')];
-BGS.on('track',(t)=>{if(t){BGS.setImg(faces,t.art);target+=90;}});BGS.on('art',(u)=>BGS.setImg(faces,u));
+document.querySelectorAll('.f .ai').forEach((img)=>BGS.bindArt(img.parentElement));
+BGS.on('track',(t)=>{if(t)target+=90;});
 let ang=-30,target=-30,vel=0,lastPh=0,beats=0,bump=0;
 BGS.onFrame((dt)=>{const d=Math.min(.05,dt/1000),a=BGS.audio,playing=BGS.track&&BGS.track.playing;
  if(playing&&BGS.p('beat','auto')!=='off'){if(a.beatPhase<lastPh){beats++;if(beats%4===0)target+=90;bump=1;}}lastPh=a.beatPhase;

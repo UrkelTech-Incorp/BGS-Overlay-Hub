@@ -6,7 +6,7 @@
 canvas{position:absolute;left:0;top:0;width:960px;height:340px}
 #glow{filter:saturate(1.4);opacity:.95;mix-blend-mode:screen}
 .content{position:absolute;left:40px;right:40px;top:22px;display:flex;align-items:center;gap:20px}
-.art{width:78px;height:78px;border-radius:14px;overflow:hidden;flex:none;box-shadow:0 0 0 2px rgba(255,255,255,.35),0 0 26px rgba(255,140,40,.7),0 0 40px rgba(60,160,255,.5)}
+.art{width:104px;height:104px;border-radius:14px;overflow:hidden;flex:none;box-shadow:0 0 0 2px rgba(255,255,255,.35),0 0 26px rgba(255,140,40,.7),0 0 40px rgba(60,160,255,.5)}
 .art img{width:100%;height:100%;object-fit:cover;display:block}
 .meta{flex:1;min-width:0}
 .k{font:700 11px/1 Inter;letter-spacing:.34em;color:#ffb347;text-shadow:0 0 12px #ff8a00;display:flex;gap:12px}
@@ -59,6 +59,7 @@ BGS.onFrame((dt,now)=>{
   gx.clearRect(0,0,240,85);gx.globalAlpha=1;gx.drawImage(cv,0,0,1920,680,0,0,240,85);
 });
 BGS.on('track',(t,p,{first})=>{if(!t)return;
- BGS.swap($('content'),()=>{BGS.setImg([$('art')],t.art);BGS.marquee($('title'),t.title);BGS.marquee($('artist'),t.artist||'');$('badge').textContent=BGS.sourceLabel(t);},{first});});
+ BGS.swap($('content'),()=>{BGS.marquee($('title'),t.title);BGS.marquee($('artist'),t.artist||'');$('badge').textContent=BGS.sourceLabel(t);},{first});});
+BGS.bindArt(document.querySelector('.art'));
 BGS.start();
 </script></body></html>

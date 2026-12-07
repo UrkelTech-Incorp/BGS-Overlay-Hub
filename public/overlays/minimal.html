@@ -32,6 +32,7 @@ body.is-playing .art::before{animation-play-state:running}
 <script src="/lib/hub.js"></script><script>
 const $=BGS.$;BGS.bindProgress({scale:$('sc'),cur:$('cur'),dur:$('dur')});
 BGS.on('track',(t,p,{first})=>{if(!t)return;
- BGS.swap($('wrap'),()=>{BGS.setImg([$('art')],t.art);BGS.marquee($('title'),t.title);BGS.marquee($('artist'),t.artist||'');$('badge').textContent='· '+BGS.sourceLabel(t);},{first,inMs:900});});
+ BGS.swap($('wrap'),()=>{BGS.marquee($('title'),t.title);BGS.marquee($('artist'),t.artist||'');$('badge').textContent='· '+BGS.sourceLabel(t);},{first,inMs:900});});
+BGS.bindArt(document.querySelector('.art'));
 BGS.start();
 </script></body></html>

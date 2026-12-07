@@ -2,6 +2,7 @@
 const path = require('path');
 const { spawn } = require('child_process');
 const { normalizeTrack, friendlyApp, isBrowserApp } = require('../normalize');
+const { sniffType } = require('../art');
 
 /**
  * Windows media session source (SMTC = System Media Transport Controls).
@@ -49,7 +50,11 @@ class SmtcSource {
     if (line.error) { this.onStatus('error', 'Windows media helper: ' + line.error); return; }
     const cfg = this.getCfg();
     for (const s of line.sessions || []) {
-      if (s.art) this.artCache.set(s.app, { key: `${s.title}|${s.artist}`, art: 'data:image/jpeg;base64,' + s.art });
+      if (s.art) {
+        // Use the real image type (PNG/JPEG/BMP/WebP...), not always JPEG.
+        const type = sniffType(Buffer.from(String(s.art).slice(0, 64), 'base64')) || 'image/jpeg';
+        this.artCache.set(s.app, { key: `${s.title}|${s.artist}`, art: `data:${type};base64,` + s.art });
+      }
     }
     const s = pickSession(line, cfg.sources.smtc.ignoreApps);
     if (!s) { this.onStatus('ok', 'Running · no media session'); this.onTrack(null); return; }

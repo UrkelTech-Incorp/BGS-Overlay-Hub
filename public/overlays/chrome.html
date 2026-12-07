@@ -14,6 +14,7 @@
 .content{position:absolute;inset:0;display:flex;align-items:center;padding:0 30px 0 22px;gap:24px}
 .art{position:relative;width:112px;height:112px;flex:none;border-radius:14px;padding:3px;background:linear-gradient(135deg,#fff,#7b828f 40%,#e5e4e2 60%,#555c68);box-shadow:0 8px 24px rgba(0,0,0,.6)}
 .art img{width:100%;height:100%;object-fit:cover;display:block;border-radius:11px}
+.art.bgs-art>img.ba,.art.bgs-art>img.bb{inset:3px;width:calc(100% - 6px);height:calc(100% - 6px);border-radius:11px}
 .art i{position:absolute;inset:3px;border-radius:11px;background:linear-gradient(135deg,rgba(255,255,255,.4),transparent 45%);pointer-events:none}
 .meta{flex:1;min-width:0}
 .brand{font:400 9px/1 Michroma;letter-spacing:.3em;color:rgba(var(--plat-rgb),.55);display:flex;gap:10px;align-items:center}
@@ -44,7 +45,8 @@
 <script src="/lib/hub.js"></script><script>
 const $=BGS.$;BGS.bindProgress({fill:$('fill'),cur:$('cur'),dur:$('dur')});
 BGS.on('track',(t,p,{first})=>{if(!t)return;
- BGS.swap($('content'),()=>{BGS.setImg([$('art')],t.art);$('tint').style.backgroundImage=t.art?`url(${t.art})`:'';BGS.marquee($('title'),t.title);BGS.marquee($('artist'),t.artist||t.album||'');$('badge').textContent=BGS.sourceLabel(t);},{first});
+ BGS.swap($('content'),()=>{BGS.bindTint($('tint'));BGS.marquee($('title'),t.title);BGS.marquee($('artist'),t.artist||t.album||'');$('badge').textContent=BGS.sourceLabel(t);},{first});
  const s=$('sheen');s.style.animation='none';void s.offsetWidth;s.style.animation='sweep 1.1s .25s ease-out';});
+BGS.bindArt(document.querySelector('.art'));
 BGS.start();
 </script></body></html>

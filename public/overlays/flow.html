@@ -11,7 +11,7 @@
  -webkit-box-reflect:below 6px linear-gradient(transparent 58%,rgba(255,255,255,.3));will-change:transform}
 .it img,.it .ph{display:block;width:100%;height:100%;object-fit:cover;border-radius:6px;box-shadow:0 0 0 1px rgba(255,255,255,.25),0 0 26px rgba(var(--c1-rgb),.35)}
 .it .ph{background:linear-gradient(135deg,rgba(var(--c1-rgb),.25),rgba(var(--c2-rgb),.12));border:2px solid rgba(var(--c1-rgb),.6);display:flex;align-items:center;justify-content:center;font:800 34px Orbitron;color:rgba(var(--c1-rgb),.75)}
-.it.cur img{box-shadow:0 0 0 2px #fff,0 0 30px rgba(var(--c1-rgb),.8),0 0 60px rgba(var(--c2-rgb),.45)}
+.it.cur{box-shadow:0 0 0 2px #fff,0 0 30px rgba(var(--c1-rgb),.8),0 0 60px rgba(var(--c2-rgb),.45)}
 .it:not(.cur){filter:brightness(.62) saturate(.85)}
 .floor{position:absolute;left:60px;top:262px;width:660px;height:110px;background:radial-gradient(50% 50% at 70% 10%,rgba(var(--c1-rgb),.35),transparent 70%);filter:blur(2px)}
 .content{position:absolute;left:715px;top:100px;width:360px}
@@ -39,12 +39,12 @@ const slotT=(k)=>k===0?'translate3d(0,0,70px) rotateY(0deg) scale(var(--b,1))':`
 const IN='translate3d(300px,0,-60px) rotateY(-70deg)',OUT=`translate3d(-620px,0,-300px) rotateY(70deg)`;
 function mk(html){const e=document.createElement('div');e.className='it';e.innerHTML=html;e.style.transform=IN;e.style.opacity='0';ring.appendChild(e);return e;}
 function layoutFlow(){const H=BGS.hist,seen=new Set();
- H.slice(0,SLOTS).forEach((h,k)=>{seen.add(h.key);let e=els.get(h.key);if(!e){e=mk('<img alt="">');els.set(h.key,e);void e.offsetWidth;}
-  const img=e.querySelector('img');if(h.art&&img.getAttribute('src')!==h.art)img.src=h.art;
+ H.slice(0,SLOTS).forEach((h,k)=>{seen.add(h.key);let e=els.get(h.key);if(!e){e=mk('');els.set(h.key,e);void e.offsetWidth;BGS.bindArt(e);}
+  BGS.setArtBox(e,h.art||null);
   e.classList.toggle('cur',k===0);e.style.zIndex=String(SLOTS-k);e.style.transform=slotT(k);e.style.opacity=String(k===0?1:Math.max(.25,1-(k-1)*.17));});
  for(const [key,e] of els)if(!seen.has(key)){els.delete(key);e.style.transform=OUT;e.style.opacity='0';setTimeout(()=>e.remove(),1100);}
  // empty slots get neon placeholders so the shelf never looks bare
- const need=Math.max(0,SLOTS-1-Math.max(0,H.length-1));while(phs.length<need){phs.push(mk('<div class="ph">BGS</div>'));}while(phs.length>need){const e=phs.pop();e.style.opacity='0';setTimeout(()=>e.remove(),1000);}
+ const need=Math.max(0,SLOTS-1-Math.max(0,H.length-1));while(phs.length<need){const p=mk('');phs.push(p);BGS.bindArt(p);BGS.setArtBox(p,null);}while(phs.length>need){const e=phs.pop();e.style.opacity='0';setTimeout(()=>e.remove(),1000);}
  phs.forEach((e,i)=>{const k=SLOTS-1-i;e.style.zIndex='0';e.style.transform=slotT(k);e.style.opacity=String(Math.max(.18,.5-(k-1)*.08));});}
 BGS.on('track',(t)=>{if(t)requestAnimationFrame(layoutFlow);});BGS.on('art',()=>layoutFlow());
 let bump=0,lastPh=0;

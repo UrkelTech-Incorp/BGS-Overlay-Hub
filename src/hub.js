@@ -13,7 +13,7 @@ const { SpotifySource } = require('./sources/spotify');
 const { SmtcSource } = require('./sources/smtc');
 const { sampleTrack } = require('./sources/mock');
 
-const VERSION = '1.0.0';
+const VERSION = '1.1.0';
 const PUBLIC = path.join(__dirname, '..', 'public');
 const OVERLAYS = ['card', 'chrome', 'vinyl', 'spectrum', 'glitch', 'minimal', 'pulse', 'ticker', 'splash', 'waveform', 'drip', 'hex', 'warp', 'suit', 'duo',
   // Depth pack: 13 3D styles (public/lib/fx.js + depth3d.js)
@@ -83,7 +83,10 @@ function createHub(opts = {}) {
       const t = sel.track;
       let pos = t.positionMs;
       if (t.playing) { pos += Date.now() - sel.updatedAt; if (t.durationMs) pos = Math.min(pos, t.durationMs); }
-      track = { ...t, positionMs: Math.round(pos), art: await art.resolve(t.art), source: sel.name };
+      const artUrl = await art.resolve(t.art);
+      // artId = the content hash; /art/current serves the same image, so overlays can also use
+      // /art/current?v=<artId> (changes with every new cover = cache-busting).
+      track = { ...t, positionMs: Math.round(pos), art: artUrl, artId: artUrl ? artUrl.slice(5) : null, source: sel.name };
     }
     const lastKey = current && current.track ? current.track.key : null;
     return {
@@ -138,7 +141,8 @@ function createHub(opts = {}) {
       if (ws.role !== 'phone' && ws.role !== 'tester') return;
       if (msg.type === 'nowPlaying') {
         const t = normalizeTrack({
-          title: msg.title, artist: msg.artist || msg.albumArtist, album: msg.album, art: msg.artwork,
+          title: msg.title, artist: msg.artist || msg.albumArtist, album: msg.album,
+          art: [msg.artwork, msg.art, msg.albumArt, msg.artworkUrl, msg.cover, msg.image].find((v) => typeof v === 'string' && v.trim()) || null,
           positionMs: msg.positionMs, durationMs: msg.durationMs, playing: msg.playing,
           app: msg.appName || msg.packageName,
         }, 'phone', { cleanTitles: cfg.get().cleanTitles });
@@ -181,10 +185,18 @@ function createHub(opts = {}) {
         if (!OVERLAYS.includes(name)) { res.writeHead(404); return res.end('Unknown overlay'); }
         return sendFile(res, path.join(PUBLIC, 'overlays', name + '.html'));
       }
+      if (p === '/art/current') {
+        const t = current && current.track;
+        const a = t && t.artId ? art.get(t.artId) : null;
+        if (!a) { res.writeHead(404, { 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' }); return res.end(); }
+        res.writeHead(200, { 'Content-Type': a.type, 'Cache-Control': 'no-cache', 'Access-Control-Allow-Origin': '*', ETag: `"${t.artId}"` });
+        return res.end(a.buf);
+      }
       if (p.startsWith('/art/')) {
         const a = art.get(p.slice(5));
         if (!a) { res.writeHead(404); return res.end(); }
-        res.writeHead(200, { 'Content-Type': a.type, 'Cache-Control': 'max-age=86400' }); return res.end(a.buf);
+        // content-hashed URL: safe to cache forever; CORS so canvases / three.js textures stay untainted
+        res.writeHead(200, { 'Content-Type': a.type, 'Cache-Control': 'public, max-age=31536000, immutable', 'Access-Control-Allow-Origin': '*' }); return res.end(a.buf);
       }
       if (p === '/api/info') return json(res, 200, { name: 'BGS Overlay Hub', version: VERSION, port: port0(), ips: lanIPs(), overlays: OVERLAYS, platform: process.platform, spotifyRedirect: redirectUri() });
       if (p === '/api/state') return json(res, 200, current || await buildState());

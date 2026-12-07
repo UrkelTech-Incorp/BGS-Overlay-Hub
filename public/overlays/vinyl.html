@@ -48,6 +48,7 @@ body.is-playing .disc .rot{animation-play-state:running}
 <script src="/lib/hub.js"></script><script>
 const $=BGS.$;BGS.bindProgress({fill:$('fill'),cur:$('cur'),dur:$('dur')});
 BGS.on('track',(t,p,{first})=>{if(!t)return;
- BGS.swap($('grp'),()=>{BGS.setImg([$('art'),$('lbl')],t.art);BGS.marquee($('title'),t.title);BGS.marquee($('artist'),t.artist||'');BGS.marquee($('album'),t.album||'');$('badge').textContent=BGS.sourceLabel(t);},{first,inMs:1000});});
+ BGS.swap($('grp'),()=>{BGS.marquee($('title'),t.title);BGS.marquee($('artist'),t.artist||'');BGS.marquee($('album'),t.album||'');$('badge').textContent=BGS.sourceLabel(t);},{first,inMs:1000});});
+BGS.bindArt(document.querySelector('.sleeve'));BGS.bindArt(document.querySelector('.disc .label'));
 BGS.start();
 </script></body></html>

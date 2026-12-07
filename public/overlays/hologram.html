@@ -16,9 +16,20 @@
 .dp-tm{margin:8px auto 0;width:380px;color:#bffaff}.dp-tm .bar{background:rgba(0,229,255,.15)}.dp-tm .bar i{background:#7ff6ff;box-shadow:0 0 10px #00e5ff}
 .content.t-out{animation:o .3s steps(4) forwards}.content.t-in{animation:i .7s steps(7)}
 @keyframes o{50%{opacity:.4;transform:translateX(-6px) skewX(12deg)}to{opacity:0;transform:scaleY(.05)}}@keyframes i{from{opacity:0;transform:scaleY(.05)}60%{opacity:.6;transform:translateX(5px) skewX(-10deg)}}
+/* holographic album-art card floating beside the dancer */
+.holo-art{position:absolute;left:414px;top:92px;width:176px;height:212px;transform:perspective(900px) rotateY(-20deg) rotateX(4deg);transform-style:preserve-3d;animation:hafloat 6s ease-in-out infinite}
+html.reduced .holo-art{animation:none}
+@keyframes hafloat{0%,100%{transform:perspective(900px) rotateY(-20deg) rotateX(4deg) translateY(0)}50%{transform:perspective(900px) rotateY(-14deg) rotateX(2deg) translateY(-10px)}}
+.ha-frame{position:absolute;inset:-8px;border:1.5px solid rgba(0,229,255,.8);box-shadow:0 0 18px rgba(0,229,255,.55),inset 0 0 24px rgba(0,229,255,.25);background:linear-gradient(180deg,rgba(0,229,255,.10),rgba(0,80,160,.06));clip-path:polygon(0 0,calc(100% - 18px) 0,100% 18px,100% 100%,18px 100%,0 calc(100% - 18px))}
+.ha-pic{position:absolute;inset:0;overflow:hidden;clip-path:polygon(0 0,calc(100% - 14px) 0,100% 14px,100% 100%,14px 100%,0 calc(100% - 14px));box-shadow:0 0 30px rgba(0,229,255,.5)}
+.ha-pic>img{filter:saturate(1.1) brightness(1.02)}
+.ha-pic::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,229,255,.22),rgba(0,120,255,.05) 50%,rgba(0,229,255,.2));mix-blend-mode:screen;pointer-events:none}
+.ha-scan{position:absolute;inset:0;background:repeating-linear-gradient(0deg,rgba(0,0,0,.22) 0 1px,transparent 1px 4px);pointer-events:none;clip-path:polygon(0 0,calc(100% - 14px) 0,100% 14px,100% 100%,14px 100%,0 calc(100% - 14px))}
+.ha-tag{position:absolute;left:0;right:0;bottom:-30px;text-align:center;font:700 10px/1 Orbitron,Inter;letter-spacing:.4em;color:#7ff6ff;text-shadow:0 0 8px #00e5ff}
 </style></head><body>
 <div id="stage" data-w="620" data-h="560"><div class="root paused-dim">
 <canvas id="gl" class="fx"></canvas>
+<div class="holo-art" id="holoArt"><div class="ha-frame"></div><div class="ha-pic" id="haPic"></div><div class="ha-scan"></div><div class="ha-tag">ALBUM ART</div></div>
 <div class="content" id="content"><div class="dp-k"><span>NOW PLAYING</span><span class="badge" id="badge"></span></div>
   <div class="title mq-box" id="title"></div>
   <div class="artist mq-box" id="artist"></div>
@@ -29,6 +40,7 @@
 const $=BGS.$;BGS.bindProgress({scale:$('sc'),cur:$('cur'),dur:$('dur')});
 BGS.on('track',(t,p,{first})=>{if(!t)return;BGS.swap($('content'),()=>{BGS.marquee($('title'),t.title);BGS.marquee($('artist'),t.artist||'');$('badge').textContent=BGS.sourceLabel(t);},{first});});
 
+BGS.bindArt($('haPic'));
 BGS.start();
 </script>
 <script type="importmap">{"imports":{"three":"/vendor/three/three.module.min.js","three/addons/":"/vendor/three/addons/"}}</script>

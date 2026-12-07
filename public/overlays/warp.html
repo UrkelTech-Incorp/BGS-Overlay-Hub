@@ -45,6 +45,7 @@ BGS.onFrame((dt,now)=>{cx.setTransform(2,0,0,2,0,0);cx.clearRect(0,0,860,300);co
   const L=d.len*(.5+d.r/200)*(1+burst*1.5);cx.globalAlpha=Math.max(0,alpha);cx.fillStyle=d.c;cx.shadowColor=d.c;cx.shadowBlur=10;cx.fillRect(-L/2,-d.w/2,L,d.w);cx.restore();}
  cx.globalCompositeOperation='source-over';cx.globalAlpha=1;cx.shadowBlur=0;});
 BGS.on('track',(t,p,{first})=>{if(!t)return;burst=1;
- BGS.swap($('content'),()=>{BGS.setImg([$('art')],t.art);BGS.marquee($('title'),t.title);BGS.marquee($('artist'),t.artist||'');$('badge').textContent=BGS.sourceLabel(t);},{first});});
+ BGS.swap($('content'),()=>{BGS.marquee($('title'),t.title);BGS.marquee($('artist'),t.artist||'');$('badge').textContent=BGS.sourceLabel(t);},{first});});
+BGS.bindArt(document.querySelector('.art'));
 BGS.start();
 </script></body></html>

@@ -32,7 +32,8 @@ try {
   $mgr = Await ($mgrType::RequestAsync()) $mgrType
 
   $artSent = @{}   # app -> "title|artist" for which art was already emitted
-  $artTries = @{}  # app -> failed attempts
+  $artFirst = @{}  # app|track -> first attempt time
+  $artLast = @{}   # app|track -> last attempt time
 
   function Get-Thumb($props) {
     if ($null -eq $props.Thumbnail) { return $null }
@@ -70,12 +71,16 @@ try {
         }
         $key = "$($props.Title)|$($props.Artist)"
         $art = $null
+        # Thumbnail: players often publish it a moment after the title. Keep retrying every second
+        # for 15 s after a track change; after that, re-check every 10 s (some apps swap the cover late).
         if ($artSent[$app] -ne $key -and $props.Title) {
-          if ([int]$artTries["$app|$key"] -lt 4) {
+          if (-not $artFirst.ContainsKey("$app|$key")) { $artFirst["$app|$key"] = [DateTime]::UtcNow }
+          $ageSec = ([DateTime]::UtcNow - $artFirst["$app|$key"]).TotalSeconds
+          $due = $ageSec -lt 15 -or ([DateTime]::UtcNow - $artLast["$app|$key"]).TotalSeconds -ge 10 -or -not $artLast.ContainsKey("$app|$key")
+          if ($due) {
+            $artLast["$app|$key"] = [DateTime]::UtcNow
             try { $art = Get-Thumb $props } catch { $art = $null }
-            if ($art) { $artSent[$app] = $key } else {
-              $artTries["$app|$key"] = 1 + [int]$artTries["$app|$key"]
-            }
+            if ($art) { $artSent[$app] = $key }
           }
         }
         $out += [ordered]@{

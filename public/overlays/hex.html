@@ -47,6 +47,7 @@ BGS.onFrame((dt,now)=>{cx.setTransform(2,0,0,2,0,0);cx.clearRect(0,0,800,300);co
  for(const [x,y] of [[CXX-W/2+IN,CYY-H/2],[CXX+W/2-IN,CYY-H/2],[CXX-W/2+IN,CYY+H/2],[CXX+W/2-IN,CYY+H/2]]){cx.fillStyle='#fff';cx.shadowColor='#22d3ee';cx.shadowBlur=12;cx.beginPath();cx.arc(x,y,3.2,0,6.283);cx.fill();}cx.shadowBlur=0;
 });
 BGS.on('track',(t,p,{first})=>{if(!t)return;burst=1;
- BGS.swap($('content'),()=>{BGS.setImg([$('art')],t.art);BGS.marquee($('title'),t.title);BGS.marquee($('artist'),t.artist||'');$('badge').textContent=BGS.sourceLabel(t);},{first});});
+ BGS.swap($('content'),()=>{BGS.marquee($('title'),t.title);BGS.marquee($('artist'),t.artist||'');$('badge').textContent=BGS.sourceLabel(t);},{first});});
+BGS.bindArt(document.querySelector('.art'));
 BGS.start();
 </script></body></html>

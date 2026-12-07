@@ -94,7 +94,7 @@ Tips for the Depth pack:
 - **Lighter on the GPU:** add `q=0.75` (or `q=0.5`) to draw at a lower internal resolution, or `maxdpr=2` to cap it. Ember Smoke, Liquid Metal and Aurora Veil already draw their soft shaders below full resolution.
 - **Calmer motion:** `motion=reduced` slows camera moves, turns off flicker, glitches and flashes, and damps the beat effects. With no setting it follows Windows' "Show animations" / reduce-motion setting; `motion=full` forces full motion.
 - Hologram Dancer and Shadow Dance use the same CC0 3D model and CMU motion capture as Neon Suit (credits below), so they need OBS's browser-source hardware acceleration (on by default).
-- Cover Flow 3D builds its shelf from the songs played while the overlay is open. Until then the empty slots show neon BGS placeholders.
+- Cover Flow 3D builds its shelf from the songs played while the overlay is open. Until then the empty slots show the branded BGS placeholder.
 
 ### Options you can add to any overlay URL
 Add `?` for the first option and `&` between more:
@@ -148,6 +148,22 @@ Last.fm reports "now playing" with a delay of a few seconds and has no exact pos
 
 Spotify's own rules: the app owner may need Premium, and you must add your account under **User Management** in the Spotify dashboard while the app is in development mode.
 
+## Album artwork (v1.1.0)
+
+The hub keeps one copy of the **current track's cover** and serves it to every overlay from your own PC, so the overlays never load art from the internet and canvases / three.js textures are not blocked by CORS.
+
+- **Where the art comes from**
+  - **Aurasonic phone app:** artwork in the `nowPlaying` message (accepted as `artwork`, `art`, `albumArt`, `artworkUrl`, `cover` or `image`; data URL, web URL or plain base64).
+  - **Last.fm:** the image in your recent tracks. If that is Last.fm's blank "no image" star, the hub uses the album image from `track.getInfo` (already requested for the song length).
+  - **Spotify:** the largest album image (or the episode image for podcasts).
+  - **Windows media session** (AIMP, VLC, foobar2000, Spotify desktop, SoundCloud in the browser): the session thumbnail. Players often publish it a moment after the title, so the Windows helper keeps retrying every second for 15 s, then every 10 s. The image type (JPEG, PNG, BMP, WebP) is detected from the file itself.
+- **Endpoints:** `track.art` in the live state is `/art/<id>`, where `<id>` is a hash of the image, so a new cover always has a new URL (cache-busting). `GET /art/current` always returns the cover of the current track (`Cache-Control: no-cache`, ETag = `<id>`, 404 when the track has no art). Both send `Access-Control-Allow-Origin: *`.
+- **17 styles show the cover as a clear element:** 1 Neon Card, 2 Chrome Glass, 3 Vinyl Spin (sleeve + record label), 4 Spectrum Bar, 5 Cyber Glitch, 6 Minimal Lower Third, 7 Aurasonic Pulse (round cover), 9 Paint Splash, 10 Neon Waveform, 11 Liquid Drip, 12 Hex Tunnel, 13 Warp Burst, 17 Ember Smoke, 18 Holo Cube (all five visible faces), 20 Hologram Dancer (holographic panel beside the dancer), 21 Shadow Dance (tilted framed cover between the dancers and the title), 28 Cover Flow 3D (front cover + earlier songs). Numbering is from `screenshots/gallery.png`.
+- The cover **crossfades** (0.8 s) when the song changes and when the art arrives late. If a track has no art, the branded **BGS / Aurasonic placeholder** (`public/samples/bgs-placeholder.png`) is shown instead.
+- The SAMPLE songs use four locally generated covers (`public/samples/cover-0..3.png`: Neon Skyline, Crimson Static, Violet Hours, Aurora Drive). No copyrighted art.
+
+---
+
 ## Privacy & safety
 
 - Everything runs on your PC. Nothing is uploaded anywhere. The hub only calls Last.fm / Spotify when you turn them on.
@@ -169,9 +185,11 @@ Spotify's own rules: the app owner may need Premium, and you must add your accou
 
 ```
 npm install        # only needed if you re-download the source (ws is bundled in the zip)
-npm test           # 43 tests: selection, normalization, WebSocket broadcast, Last.fm/Spotify parsing (mocked HTTP), Windows media parsing, mocap/model/three.js bundle, Depth-pack pages (registered, local-only assets)
+npm test           # 50 tests: selection, normalization, WebSocket broadcast, Last.fm/Spotify parsing (mocked HTTP), Windows media parsing, mocap/model/three.js bundle, Depth-pack pages (registered, local-only assets)
 npm run demo       # sample songs, no Windows needed
 python3 tools/shoot.py && python3 tools/post_shots.py   # regenerate screenshots (needs Playwright + Chrome)
+python3 tools/shoot_1080p.py                          # regenerate previews/1080p/*.png (1920x1080, transparent) + previews/new-styles-contact-sheet.png
+python3 tools/make_sample_covers.py                   # re-draw the SAMPLE covers + BGS placeholder in public/samples/
 python3 tools/record_dance.py suit duo --secs 9          # render screenshots/dance-*.mp4 (virtual clock, 30 fps)
 python3 tools/mocap/bake.py /path/to/cmu-bvh             # re-bake public/mocap/clips.json from CMU BVH files
 ```

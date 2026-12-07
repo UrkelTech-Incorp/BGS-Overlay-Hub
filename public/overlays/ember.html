@@ -32,8 +32,8 @@ html.reduced .ember .ring,html.reduced .ember .ring2{animation-duration:14s}
 <script src="/lib/hub.js"></script><script src="/lib/fx.js"></script>
 <script>
 const $=BGS.$;BGS.bindProgress({scale:$('sc'),cur:$('cur'),dur:$('dur')});
-BGS.on('track',(t,p,{first})=>{if(!t)return;BGS.swap($('content'),()=>{BGS.marquee($('title'),t.title);BGS.marquee($('artist'),t.artist||'');$('badge').textContent=BGS.sourceLabel(t);BGS.setImg([$('art')],t.art);},{first});});
-BGS.on('art',(u)=>BGS.setImg([$('art')],u));
+BGS.on('track',(t,p,{first})=>{if(!t)return;BGS.swap($('content'),()=>{BGS.marquee($('title'),t.title);BGS.marquee($('artist'),t.artist||'');$('badge').textContent=BGS.sourceLabel(t);},{first});});
+BGS.bindArt(document.querySelector('.ember'),{shape:'round'});
 // sparks: 3D embers rising off the ring (canvas 2D, perspective projected)
 const sp=$('sp'),sx=sp.getContext('2d');const SR=BGS.fitCanvas(sp,1100,320);
 const EM=Array.from({length:70},()=>({}));const resetE=(e,init)=>{e.x=134+(Math.random()-.5)*110;e.y=init?Math.random()*320:200+Math.random()*40;e.z=Math.random()*2+0.4;e.vx=12+Math.random()*40;e.vy=-(20+Math.random()*55);e.l=1;e.ph=Math.random()*6;};EM.forEach(e=>resetE(e,true));

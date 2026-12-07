@@ -105,14 +105,20 @@
     const artChanged = t && prev && !keyChanged && t.art !== prev.art;
     BGS.track = t;
     emit('state', s);
+    // artwork boxes follow the current track, even one that has no cover (branded placeholder)
+    if (t && keyChanged && !t.art) refreshArt();
+    if (!t && prev) refreshArt();
     if (t && (keyChanged || artChanged)) {
       applying = applying.then(async () => {
         const img = await loadImg(t.art);
         if (BGS.p('colors', 'art') === 'art' && img) setPalette(extractPalette(img));
         else setPalette(themePalette());
         BGS.img = img;
-        if (keyChanged) { const first = !hadTrack; hadTrack = true; emit('track', t, prev, { first }); }
-        else emit('art', t.art);
+        if (keyChanged) {
+          const first = !hadTrack; hadTrack = true; emit('track', t, prev, { first });
+          // a page that subscribed between the track message and its late-arriving cover
+          if (t.art) emit('art', t.art);
+        } else emit('art', t.art);
       });
     }
     if (!t && prev) emit('track', null, prev, { first: false });
@@ -188,6 +194,90 @@
   }
 
   // ---------- helpers for overlays ---------------------------------------------------
+  // ---------- current-track artwork (crossfade + branded fallback) ---------------------
+  // <div class="bgs-art"> holds two stacked <img> layers (.ba/.bb) and a branded placeholder.
+  // BGS.bindArt(el, opts) keeps it on the CURRENT track's cover: crossfades on every change,
+  // also when the cover arrives after the title (Windows media / Last.fm often do that),
+  // and shows the BGS placeholder when the track has no art.
+  // opts: { shape:'square'|'round', frame:'neon'|'none', tilt:number(deg), placeholder:url }
+  BGS.artPlaceholder = '/samples/bgs-placeholder.png';
+  const artBoxes = [];
+  function artLayers(el) {
+    let a = el.querySelector(':scope > img.ba');
+    if (!a) {
+      const old = [...el.querySelectorAll(':scope > img')];
+      a = old[0] || document.createElement('img'); a.classList.add('ba'); a.alt = '';
+      if (!old[0]) el.insertBefore(a, el.firstChild);
+      const b = old[1] || document.createElement('img'); b.classList.add('bb'); b.alt = '';
+      if (!old[1]) a.after(b);
+      const ph = document.createElement('div'); ph.className = 'art-ph'; ph.setAttribute('aria-hidden', 'true');
+      el.appendChild(ph);
+      old.slice(2).forEach((x) => x.remove());
+    }
+    return [el.querySelector(':scope > img.ba'), el.querySelector(':scope > img.bb')];
+  }
+  BGS.bindArt = function (el, o = {}) {
+    if (typeof el === 'string') el = document.querySelector(el);
+    if (!el) return null;
+    el.classList.add('bgs-art');
+    if (o.shape) el.classList.add('bgs-art-' + o.shape);
+    if (o.frame === 'neon') el.classList.add('bgs-art-neon');
+    if (o.tilt) { el.style.setProperty('--art-tilt', o.tilt + 'deg'); el.classList.add('bgs-art-tilt'); }
+    const [a, b] = artLayers(el);
+    const box = { el, a, b, top: a, url: undefined, token: 0, placeholder: o.placeholder || BGS.artPlaceholder };
+    artBoxes.push(box);
+    if (BGS.track) setArt(box, BGS.track.art || null);
+    return box;
+  };
+  function setArt(box, url) {
+    if (url === box.url) return;
+    box.url = url;
+    const tok = ++box.token;
+    const next = box.top === box.a ? box.b : box.a, prev = box.top;
+    const show = (src, isPlaceholder) => {
+      if (tok !== box.token) return;
+      next.src = src;
+      const done = () => {
+        if (tok !== box.token) return;
+        next.classList.add('on'); prev.classList.remove('on');
+        box.el.classList.toggle('no-art', isPlaceholder);
+        box.top = next;
+      };
+      if (next.decode) next.decode().then(done, done); else if (next.complete) done(); else next.onload = done;
+    };
+    if (url) {
+      const probe = new Image();
+      probe.onload = () => show(url, false);
+      probe.onerror = () => show(box.placeholder, true);
+      probe.src = url;
+    } else show(box.placeholder, true);
+  }
+  const refreshArt = () => { const u = BGS.track ? BGS.track.art || null : null; artBoxes.forEach((b) => { if (!b.manual) setArt(b, u); }); };
+  /** For boxes that show a specific cover (e.g. earlier songs in Cover Flow) instead of the current one. */
+  BGS.setArtBox = function (el, url) { const b = artBoxes.find((x) => x.el === el); if (b) { b.manual = true; setArt(b, url || null); } };
+  BGS.on('track', refreshArt);
+  BGS.on('art', refreshArt);
+
+  /** Blurred album-art backdrop behind a card: follows the current cover (crossfades), clears when there is none. */
+  const tints = [];
+  BGS.bindTint = function (el) {
+    if (!el || tints.includes(el)) return;
+    el.classList.add('bgs-tint');
+    const l = ['ta', 'tb'].map((c) => { const d = document.createElement('div'); d.className = 'tint-l ' + c; el.appendChild(d); return d; });
+    const rec = { el, l, top: l[0], url: undefined }; tints.push(rec);
+    setTint(rec, BGS.track ? BGS.track.art || null : null);
+  };
+  function setTint(r, url) {
+    if (url === r.url) return; r.url = url;
+    const next = r.top === r.l[0] ? r.l[1] : r.l[0];
+    if (!url) { r.l.forEach((x) => x.classList.remove('on')); return; }
+    const probe = new Image();
+    probe.onload = () => { if (r.url !== url) return; next.style.backgroundImage = `url(${url})`; next.classList.add('on'); r.top.classList.remove('on'); r.top = next; };
+    probe.src = url;
+  }
+  BGS.on('track', () => tints.forEach((r) => setTint(r, BGS.track ? BGS.track.art || null : null)));
+  BGS.on('art', () => tints.forEach((r) => setTint(r, BGS.track ? BGS.track.art || null : null)));
+
   BGS.marquee = function (box, text) {
     let inner = box.firstElementChild;
     if (!inner) { inner = document.createElement('span'); inner.className = 'mq-in'; box.appendChild(inner); }

@@ -54,7 +54,8 @@ const $=BGS.$;
 BGS.bindEq($('eq'),5);BGS.bindProgress({fill:$('fill'),cur:$('cur'),dur:$('dur')});
 BGS.particles($('pc'),{count:26,rgb:'c1'});
 BGS.on('track',(t,prev,{first})=>{ if(!t)return;
-  BGS.swap($('content'),()=>{BGS.setImg([$('art')],t.art);$('tint').style.backgroundImage=t.art?`url(${t.art})`:'';BGS.marquee($('title'),t.title);BGS.marquee($('artist'),t.artist||t.album||'');$('badge').textContent=BGS.sourceLabel(t);},{first});
+  BGS.swap($('content'),()=>{BGS.bindTint($('tint'));BGS.marquee($('title'),t.title);BGS.marquee($('artist'),t.artist||t.album||'');$('badge').textContent=BGS.sourceLabel(t);},{first});
 });
+BGS.bindArt(document.querySelector('.art'));
 BGS.start();
 </script></body></html>

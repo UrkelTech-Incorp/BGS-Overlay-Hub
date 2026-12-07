@@ -1,4 +1,6 @@
 'use strict';
+const fs = require('fs');
+const path = require('path');
 /** Clearly-labelled SAMPLE tracks for testing and screenshots. Never real music. */
 const SAMPLES = [
   { title: 'Neon Skyline (Sample)', artist: 'Sample Artist', album: 'Sample Album', durationMs: 214000, hue: 205, hue2: 290 },
@@ -7,22 +9,11 @@ const SAMPLES = [
   { title: 'Aurora Drive (Sample)', artist: 'Placeholder', album: 'Sample Album', durationMs: 242000, hue: 165, hue2: 215 },
 ];
 
-/** Sample cover art as an SVG data URL (gradient + "SAMPLE" mark). */
-function sampleArt(i = 0, size = 600) {
-  const s = SAMPLES[i % SAMPLES.length];
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 600 600">
-<defs>
-<linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="hsl(${s.hue},90%,52%)"/><stop offset="1" stop-color="hsl(${s.hue2},85%,38%)"/></linearGradient>
-<radialGradient id="r" cx=".3" cy=".25" r=".8"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset=".4" stop-color="#fff" stop-opacity="0"/></radialGradient>
-</defs>
-<rect width="600" height="600" fill="url(#g)"/><rect width="600" height="600" fill="url(#r)"/>
-<circle cx="300" cy="300" r="170" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="3"/>
-<circle cx="300" cy="300" r="110" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="3"/>
-<circle cx="300" cy="300" r="50" fill="hsl(${s.hue2},90%,70%)" fill-opacity=".85"/>
-<path d="M0 470 L600 330 L600 600 L0 600Z" fill="#000" fill-opacity=".28"/>
-<text x="300" y="552" text-anchor="middle" font-family="Arial,sans-serif" font-weight="700" font-size="40" letter-spacing="14" fill="#fff" fill-opacity=".9">SAMPLE</text>
-</svg>`;
-  return 'data:image/svg+xml;base64,' + Buffer.from(svg).toString('base64');
+/** Sample cover art: locally generated SAMPLE album covers (public/samples/cover-N.png, see
+ *  tools/make_sample_covers.py). No copyrighted art. Served by the hub like any local path. */
+function sampleArt(i = 0) {
+  const file = path.join(__dirname, '..', '..', 'public', 'samples', 'cover-' + (i % SAMPLES.length) + '.png');
+  return 'data:image/png;base64,' + fs.readFileSync(file).toString('base64');
 }
 
 function sampleTrack(i = 0, positionMs = 62000, playing = true) {

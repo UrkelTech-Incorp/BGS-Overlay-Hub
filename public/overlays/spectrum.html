@@ -9,8 +9,8 @@
 canvas{position:absolute;left:0;top:0;width:1120px;height:140px}
 .content{position:absolute;inset:0;display:flex;align-items:center;gap:22px;padding:0 24px 0 20px}
 .art{width:100px;height:100px;flex:none;border-radius:50%;overflow:hidden;box-shadow:0 0 0 3px rgba(255,255,255,.2),0 0 30px rgba(var(--c1-rgb),.8)}
-.art img{width:100%;height:100%;object-fit:cover;display:block;animation:spin 14s linear infinite;animation-play-state:paused}
-body.is-playing .art img{animation-play-state:running}
+/* the round cover stays upright (no spin) so the current album art is always readable */
+.art img{width:100%;height:100%;object-fit:cover;display:block}
 .meta{width:400px;flex:none;position:relative;z-index:2}
 .lab{font:700 11px/1 Inter;letter-spacing:.3em;color:var(--c1);text-shadow:0 0 10px rgba(var(--c1-rgb),.9);display:flex;gap:10px}
 .lab .badge{color:var(--plat);margin-left:auto}
@@ -42,6 +42,7 @@ BGS.onFrame(()=>{cx.clearRect(0,0,2240,280);const pal=BGS.pal;if(!pal)return;
  cx.globalCompositeOperation='destination-out';const f=cx.createLinearGradient(X0-40,0,X0+260,0);f.addColorStop(0,'rgba(0,0,0,1)');f.addColorStop(1,'rgba(0,0,0,0)');cx.fillStyle=f;cx.fillRect(X0-60,0,420,280);cx.globalCompositeOperation='source-over';});
 function rr(x,y,w,h,r){cx.beginPath();cx.moveTo(x+r,y);cx.arcTo(x+w,y,x+w,y+h,r);cx.arcTo(x+w,y+h,x,y+h,r);cx.arcTo(x,y+h,x,y,r);cx.arcTo(x,y,x+w,y,r);cx.fill();}
 BGS.on('track',(t,p,{first})=>{if(!t)return;
- BGS.swap($('content'),()=>{BGS.setImg([$('art')],t.art);$('tint').style.backgroundImage=t.art?`url(${t.art})`:'';BGS.marquee($('title'),t.title);BGS.marquee($('artist'),t.artist||'');$('badge').textContent=BGS.sourceLabel(t);},{first});});
+ BGS.swap($('content'),()=>{BGS.bindTint($('tint'));BGS.marquee($('title'),t.title);BGS.marquee($('artist'),t.artist||'');$('badge').textContent=BGS.sourceLabel(t);},{first});});
+BGS.bindArt(document.querySelector('.art'));
 BGS.start();
 </script></body></html>

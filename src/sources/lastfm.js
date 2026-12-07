@@ -20,6 +20,11 @@ function parseRecentTracks(json) {
     playing: !!(x['@attr'] && String(x['@attr'].nowplaying) === 'true'),
   };
 }
+/** track.getInfo -> album image (used when the recent-tracks entry has none) */
+function parseInfoArt(json) {
+  const imgs = json && json.track && json.track.album && json.track.album.image;
+  return (imgs || []).slice().reverse().map((i) => i['#text']).find((u) => u && !BLANK_RE.test(u)) || null;
+}
 /** track.getInfo -> duration ms (0 if unknown) */
 function parseDuration(json) {
   const d = json && json.track && Number(json.track.duration);
@@ -42,16 +47,20 @@ class LastFmSource {
       json = await r.json();
     } catch (e) { this.onStatus('error', 'Network problem: ' + e.message); return; }
     if (json && json.error) { this.onStatus('error', `Last.fm: ${json.message || json.error}`); this.onTrack(null); return; }
-    const raw = parseRecentTracks(json);
+    let raw = parseRecentTracks(json);
     if (!raw) { this.onStatus('ok', 'Connected · no scrobbles yet'); this.onTrack(null); return; }
     const key = `${raw.title}|${raw.artist}`;
     if (key !== this.lastKey) {
       this.lastKey = key; this.startedAt = Date.now(); this.duration = 0;
+      this.infoArt = null;
       try {
         const ir = await this.fetch(`${this.base}?method=track.getInfo&artist=${encodeURIComponent(raw.artist)}&track=${encodeURIComponent(raw.title)}&api_key=${encodeURIComponent(c.apiKey)}&format=json`, { signal: AbortSignal.timeout(8000) });
-        this.duration = parseDuration(await ir.json());
+        const ij = await ir.json();
+        this.duration = parseDuration(ij);
+        this.infoArt = parseInfoArt(ij);
       } catch { /* duration is optional */ }
     }
+    if (!raw.art && this.infoArt) raw = { ...raw, art: this.infoArt };
     // Last.fm doesn't know the playback position; estimate from when we first saw it.
     const pos = raw.playing ? Math.min(Date.now() - this.startedAt, this.duration || Infinity) : 0;
     this.onStatus('ok', raw.playing ? 'Connected · playing' : 'Connected · last scrobble (not playing)');
@@ -67,4 +76,4 @@ class LastFmSource {
   }
   stop() { clearTimeout(this.timer); }
 }
-module.exports = { LastFmSource, parseRecentTracks, parseDuration };
+module.exports = { LastFmSource, parseRecentTracks, parseDuration, parseInfoArt };

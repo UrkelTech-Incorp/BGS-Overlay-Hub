@@ -18,10 +18,16 @@
 .dp-brand{margin-top:12px;color:#000;opacity:.65}
 .content.t-out{animation:o .3s forwards}.content.t-in{animation:i .6s var(--ease)}
 @keyframes o{to{opacity:0;transform:translateX(40px)}}@keyframes i{from{opacity:0;transform:translateX(-40px)}}
+/* album-art panel: a tilted black-framed cover standing in front of the neon panel */
+.sh-art{position:absolute;left:716px;top:84px;width:124px;height:124px;transform:perspective(900px) rotateY(-24deg) rotateZ(-3deg);transform-style:preserve-3d;
+ box-shadow:14px 18px 0 rgba(0,0,0,.55),0 0 0 7px #05060a,0 0 0 9px rgba(255,255,255,.85);background:#05060a}
+.sa-pic{position:absolute;inset:0;overflow:hidden}
+.sh-art::after{content:"";position:absolute;inset:0;background:linear-gradient(120deg,rgba(255,255,255,.28),transparent 40%);pointer-events:none}
 </style></head><body>
 <div id="stage" data-w="1280" data-h="340"><div class="root paused-dim">
 <div class="panel" id="panel"></div>
 <canvas id="gl" class="fx"></canvas>
+<div class="sh-art" id="shArt"><div class="sa-pic" id="saPic"></div></div>
 <div class="content" id="content"><div class="dp-k"><span>NOW PLAYING</span><span class="badge" id="badge"></span></div>
   <div class="title mq-box" id="title"></div>
   <div class="artist mq-box" id="artist"></div>
@@ -37,6 +43,7 @@ BGS.onFrame((dt)=>{const a=BGS.audio,on=BGS.track&&BGS.track.playing&&BGS.p('bea
  flash=Math.max(0,flash-dt/(BGS.reduced?900:280));const s=$('panel').style;
  s.setProperty('--pf',(1+flash*(BGS.reduced?.06:.22)).toFixed(3));s.setProperty('--pa',(105+(bar%4)*28)+'deg');
  s.setProperty('--px',(30+Math.sin(BGS.clock*.6)*25).toFixed(1)+'%');});
+BGS.bindArt($('saPic'));
 BGS.start();
 </script>
 <script type="importmap">{"imports":{"three":"/vendor/three/three.module.min.js","three/addons/":"/vendor/three/addons/"}}</script>

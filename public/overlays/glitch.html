@@ -50,6 +50,7 @@ BGS.onFrame(()=>{const f=BGS.progress().frac,on=Math.floor(f*NSEG);if(on!==lastO
 let n=0;function glitchHit(){const s=$('shape');s.classList.remove('hit');void s.offsetWidth;s.classList.add('hit')}
 setInterval(()=>{if(document.body.classList.contains('is-visible')&&Math.random()<.5)glitchHit()},5200);
 BGS.on('track',(t,p,{first})=>{if(!t)return;n++;glitchHit();
- BGS.swap($('content'),()=>{BGS.setImg([$('art')],t.art);BGS.marquee($('title'),t.title);BGS.marquee($('artist'),t.artist||t.album||'');$('badge').textContent=BGS.sourceLabel(t);$('idx').textContent='#'+String(n).padStart(3,'0');},{first,outMs:260,inMs:650});});
+ BGS.swap($('content'),()=>{BGS.marquee($('title'),t.title);BGS.marquee($('artist'),t.artist||t.album||'');$('badge').textContent=BGS.sourceLabel(t);$('idx').textContent='#'+String(n).padStart(3,'0');},{first,outMs:260,inMs:650});});
+BGS.bindArt(document.querySelector('.art'));
 BGS.start();
 </script></body></html>
