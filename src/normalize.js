@@ -60,6 +60,8 @@ function trackKey(t) {
   return `${(t.title || '').toLowerCase()}|${(t.artist || '').toLowerCase()}|${(t.album || '').toLowerCase()}`;
 }
 
+const { spotifyWebUrl } = require('./artlookup');
+
 function normalizeArt(a) {
   if (!a) return null;
   const s = String(a);
@@ -94,6 +96,8 @@ function normalizeTrack(raw, source, opts = {}) {
     source,
     app: str(raw.app, 80),
   };
+  const sp = spotifyWebUrl(raw.spotifyUrl);
+  if (sp) t.spotifyUrl = sp;
   if (t.durationMs && t.positionMs > t.durationMs) t.positionMs = t.durationMs;
   t.key = trackKey(t);
   return t;

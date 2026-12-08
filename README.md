@@ -157,6 +157,10 @@ The hub keeps one copy of the **current track's cover** and serves it to every o
   - **Last.fm:** the image in your recent tracks. If that is Last.fm's blank "no image" star, the hub uses the album image from `track.getInfo` (already requested for the song length).
   - **Spotify:** the largest album image (or the episode image for podcasts).
   - **Windows media session** (AIMP, VLC, foobar2000, Spotify desktop, SoundCloud in the browser): the session thumbnail. Players often publish it a moment after the title, so the Windows helper keeps retrying every second for 15 s, then every 10 s. The image type (JPEG, PNG, BMP, WebP) is detected from the file itself.
+- **Spotify artwork fix (v1.1.1):** if the source that wins has no cover for the current song, the hub looks for the cover elsewhere, in this order:
+  1. **Another connected source showing the same song** (same title and artist, ignoring "(Remastered)" / "(feat. …)" extras). Typical case: the **Spotify desktop app** is read through the **Windows media session**, which often has no thumbnail, while the **Spotify Web API** source (if connected) has the cover. The Windows media session still supplies the title/artist; only the cover is borrowed.
+  2. **Public lookup, no login needed:** Spotify **oEmbed** (`open.spotify.com/oembed`) when the Spotify track link is known, otherwise **iTunes Search** by artist + title (only used when a result's title and artist match).
+  Spotify covers are downloaded by the hub and re-served locally (`/art/<id>`). If `i.scdn.co` fails, the same image is tried on Spotify's other CDN hosts (`image-cdn-ak.spotifycdn.com`, `image-cdn-fa.spotifycdn.com`). The state includes `artFrom` when the cover was borrowed or looked up.
 - **Endpoints:** `track.art` in the live state is `/art/<id>`, where `<id>` is a hash of the image, so a new cover always has a new URL (cache-busting). `GET /art/current` always returns the cover of the current track (`Cache-Control: no-cache`, ETag = `<id>`, 404 when the track has no art). Both send `Access-Control-Allow-Origin: *`.
 - **17 styles show the cover as a clear element:** 1 Neon Card, 2 Chrome Glass, 3 Vinyl Spin (sleeve + record label), 4 Spectrum Bar, 5 Cyber Glitch, 6 Minimal Lower Third, 7 Aurasonic Pulse (round cover), 9 Paint Splash, 10 Neon Waveform, 11 Liquid Drip, 12 Hex Tunnel, 13 Warp Burst, 17 Ember Smoke, 18 Holo Cube (all five visible faces), 20 Hologram Dancer (holographic panel beside the dancer), 21 Shadow Dance (tilted framed cover between the dancers and the title), 28 Cover Flow 3D (front cover + earlier songs). Numbering is from `screenshots/gallery.png`.
 - The cover **crossfades** (0.8 s) when the song changes and when the art arrives late. If a track has no art, the branded **BGS / Aurasonic placeholder** (`public/samples/bgs-placeholder.png`) is shown instead.
@@ -166,7 +170,7 @@ The hub keeps one copy of the **current track's cover** and serves it to every o
 
 ## Privacy & safety
 
-- Everything runs on your PC. Nothing is uploaded anywhere. The hub only calls Last.fm / Spotify when you turn them on.
+- Everything runs on your PC. Nothing is uploaded anywhere. The hub only calls Last.fm / Spotify when you turn them on. When the current song has no cover from any source, the hub asks Spotify oEmbed / iTunes Search for one (only the song title, artist and Spotify link are sent; start with `--no-art-lookup` to turn this off).
 - Settings can only be changed from the PC running the hub (not from your phone or another device). Overlays and your phone can connect over the LAN.
 - Your Last.fm key and Spotify sign-in are stored in the `data` folder next to the app. Don't share that folder. To stay off the Wi-Fi entirely, start with `start.bat --local-only` (phone then can't connect).
 
@@ -185,7 +189,7 @@ The hub keeps one copy of the **current track's cover** and serves it to every o
 
 ```
 npm install        # only needed if you re-download the source (ws is bundled in the zip)
-npm test           # 50 tests: selection, normalization, WebSocket broadcast, Last.fm/Spotify parsing (mocked HTTP), Windows media parsing, mocap/model/three.js bundle, Depth-pack pages (registered, local-only assets)
+npm test           # 58 tests: selection, normalization, WebSocket broadcast, Last.fm/Spotify parsing (mocked HTTP), Windows media parsing, mocap/model/three.js bundle, Depth-pack pages (registered, local-only assets)
 npm run demo       # sample songs, no Windows needed
 python3 tools/shoot.py && python3 tools/post_shots.py   # regenerate screenshots (needs Playwright + Chrome)
 python3 tools/shoot_1080p.py                          # regenerate previews/1080p/*.png (1920x1080, transparent) + previews/new-styles-contact-sheet.png

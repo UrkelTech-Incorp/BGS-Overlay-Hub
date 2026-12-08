@@ -21,6 +21,14 @@ function sniffType(buf) {
   return null;
 }
 
+/** Spotify serves the same /image/<id> from several CDN hosts; if one fails, try the others. */
+const SPOTIFY_CDN = ['i.scdn.co', 'image-cdn-ak.spotifycdn.com', 'image-cdn-fa.spotifycdn.com', 'image-cdn-fa.scdn.co'];
+function mirrorUrls(u) {
+  const m = /^https?:\/\/([^/]+)(\/image\/[A-Za-z0-9]+.*)$/i.exec(u);
+  if (!m || !SPOTIFY_CDN.includes(m[1].toLowerCase())) return [u];
+  return [u, ...SPOTIFY_CDN.filter((h) => h !== m[1].toLowerCase()).map((h) => `https://${h}${m[2]}`)];
+}
+
 class ArtStore {
   constructor({ fetchFn = globalThis.fetch, max = 40, publicDir = path.join(__dirname, '..', 'public') } = {}) {
     this.fetch = fetchFn; this.max = max; this.publicDir = publicDir;
@@ -49,22 +57,28 @@ class ArtStore {
         id = this._put(fs.readFileSync(file), 'image/png');
       } catch { return null; }
     } else if (/^https?:\/\//i.test(art)) {
-      try {
-        const r = await this.fetch(art, { signal: AbortSignal.timeout(8000) });
-        if (!r.ok) return null;
-        const type = (r.headers.get('content-type') || 'image/jpeg').split(';')[0];
-        const buf = Buffer.from(await r.arrayBuffer());
-        // some CDNs answer with application/octet-stream: trust the file's magic bytes
-        if (!/^image\//.test(type) && !sniffType(buf)) return null;
-        if (buf.length > 25 * 1024 * 1024) return null;
-        id = this._put(buf, type);
-      } catch { return null; }
+      for (const u of mirrorUrls(art)) {
+        id = await this._download(u);
+        if (id) break;
+      }
     }
     if (!id) return null;
     if (this.byInput.size > 200) this.byInput.clear();
     this.byInput.set(art.length > 400 ? crypto.createHash('sha1').update(art).digest('hex') : art, id);
     return '/art/' + id;
   }
+  async _download(u) {
+    try {
+      const r = await this.fetch(u, { signal: AbortSignal.timeout(8000), headers: { Accept: 'image/*,*/*;q=0.8' } });
+      if (!r.ok) return null;
+      const type = (r.headers.get('content-type') || 'image/jpeg').split(';')[0].trim();
+      const buf = Buffer.from(await r.arrayBuffer());
+      // some CDNs answer with application/octet-stream: trust the file's magic bytes
+      if (!/^image\//.test(type) && !sniffType(buf)) return null;
+      if (buf.length > 25 * 1024 * 1024) return null;
+      return this._put(buf, type);
+    } catch { return null; }
+  }
   get(id) { return this.items.get(id) || null; }
 }
-module.exports = { ArtStore, sniffType };
+module.exports = { ArtStore, sniffType, mirrorUrls };

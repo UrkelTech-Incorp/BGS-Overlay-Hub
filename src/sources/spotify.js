@@ -29,13 +29,14 @@ function parseCurrentlyPlaying(j) {
   if (!j || !j.item) return null;
   const it = j.item;
   const ep = it.type === 'episode';
-  const imgs = ep ? (it.images && it.images.length ? it.images : (it.show && it.show.images)) : (it.album && it.album.images);
+  const imgs = ep ? (it.images && it.images.length ? it.images : (it.show && it.show.images)) : ((it.album && it.album.images && it.album.images.length) ? it.album.images : it.images);
   const best = (imgs || []).slice().sort((a, b) => (b.width || 0) - (a.width || 0))[0];
   return {
     title: it.name || '',
     artist: ep ? ((it.show && it.show.name) || 'Podcast') : (it.artists || []).map((a) => a.name).join(', '),
     album: ep ? ((it.show && it.show.publisher) || '') : ((it.album && it.album.name) || ''),
     art: best ? best.url : null,
+    spotifyUrl: (it.external_urls && it.external_urls.spotify) || it.uri || null,
     positionMs: j.progress_ms || 0,
     durationMs: it.duration_ms || 0,
     playing: !!j.is_playing,

@@ -8,7 +8,7 @@ const has = (f) => args.includes(f);
 const val = (f) => { const i = args.indexOf(f); return i >= 0 ? args[i + 1] : undefined; };
 
 (async () => {
-  const hub = createHub({ port: val('--port') ? Number(val('--port')) : undefined, host: has('--local-only') ? '127.0.0.1' : undefined, configFile: has('--no-config') ? null : undefined });
+  const hub = createHub({ port: val('--port') ? Number(val('--port')) : undefined, host: has('--local-only') ? '127.0.0.1' : undefined, configFile: has('--no-config') ? null : undefined, artLookup: !has('--no-art-lookup') });
   let port;
   try { port = await hub.start(); }
   catch (e) {

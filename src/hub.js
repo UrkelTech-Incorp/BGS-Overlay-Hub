@@ -7,13 +7,14 @@ const { WebSocketServer, WebSocket } = require('ws');
 const { Config } = require('./config');
 const { Selector } = require('./select');
 const { ArtStore } = require('./art');
+const { ArtLookup, sameSong } = require('./artlookup');
 const { normalizeTrack } = require('./normalize');
 const { LastFmSource } = require('./sources/lastfm');
 const { SpotifySource } = require('./sources/spotify');
 const { SmtcSource } = require('./sources/smtc');
 const { sampleTrack } = require('./sources/mock');
 
-const VERSION = '1.1.0';
+const VERSION = '1.1.1';
 const PUBLIC = path.join(__dirname, '..', 'public');
 const OVERLAYS = ['card', 'chrome', 'vinyl', 'spectrum', 'glitch', 'minimal', 'pulse', 'ticker', 'splash', 'waveform', 'drip', 'hex', 'warp', 'suit', 'duo',
   // Depth pack: 13 3D styles (public/lib/fx.js + depth3d.js)
@@ -48,6 +49,7 @@ function createHub(opts = {}) {
   if (opts.host) cfg.get().host = opts.host;
   const fetchFn = opts.fetchFn || globalThis.fetch;
   const art = new ArtStore({ fetchFn });
+  const artLookup = new ArtLookup({ fetchFn, itunes: opts.artLookup !== false, oembed: opts.artLookup !== false });
   const selector = new Selector();
   const statuses = { smtc: { state: 'off' }, phone: { state: 'waiting', message: 'No phone connected' }, spotify: { state: 'off' }, lastfm: { state: 'off' } };
   const getCfg = () => cfg.get();
@@ -83,10 +85,12 @@ function createHub(opts = {}) {
       const t = sel.track;
       let pos = t.positionMs;
       if (t.playing) { pos += Date.now() - sel.updatedAt; if (t.durationMs) pos = Math.min(pos, t.durationMs); }
-      const artUrl = await art.resolve(t.art);
+      const found = await artForTrack(sel);
+      const artUrl = found.url;
       // artId = the content hash; /art/current serves the same image, so overlays can also use
       // /art/current?v=<artId> (changes with every new cover = cache-busting).
       track = { ...t, positionMs: Math.round(pos), art: artUrl, artId: artUrl ? artUrl.slice(5) : null, source: sel.name };
+      if (found.from) track.artFrom = found.from;
     }
     const lastKey = current && current.track ? current.track.key : null;
     return {
@@ -98,6 +102,38 @@ function createHub(opts = {}) {
       _changed: !current || (track ? track.key : null) !== lastKey,
     };
   }
+
+  /**
+   * Cover for the selected track. Order:
+   *   1. the selected source's own art (downloaded and re-hosted as /art/<id>);
+   *   2. another source reporting the SAME song with art, e.g. the Spotify desktop app via the
+   *      Windows media session has no thumbnail while the Spotify Web API source has the cover;
+   *   3. a public lookup (Spotify oEmbed if the Spotify URL is known, else iTunes Search).
+   */
+  async function artForTrack(sel) {
+    const t = sel.track;
+    let url = await art.resolve(t.art);
+    if (url) return { url, from: null };
+    const c = cfg.get();
+    const enabled = (n) => !c.sources || !c.sources[n] || c.sources[n].enabled !== false;
+    const others = [...selector.states.values()]
+      .filter((s) => s !== sel && s.track && s.track.art && s.name !== 'test' && enabled(s.name) && sameSong(t, s.track))
+      .sort((a, b) => ['spotify', 'phone', 'lastfm', 'smtc'].indexOf(a.name) - ['spotify', 'phone', 'lastfm', 'smtc'].indexOf(b.name));
+    for (const o of others) {
+      url = await art.resolve(o.track.art);
+      if (url) return { url, from: o.name };
+    }
+    // Spotify URL known from any source reporting this song (lets oEmbed find the cover)
+    let spotifyUrl = t.spotifyUrl || null;
+    if (!spotifyUrl) { const o = [...selector.states.values()].find((s) => s.track && s.track.spotifyUrl && sameSong(t, s.track)); spotifyUrl = o ? o.track.spotifyUrl : null; }
+    const look = artLookup.get({ title: t.title, artist: t.artist, spotifyUrl }, () => scheduleRecalc());
+    if (look) {
+      url = await art.resolve(look);
+      if (url) return { url, from: 'lookup' };
+    }
+    return { url: null, from: null };
+  }
+
   let busy = false, again = false;
   async function recalc(force = false) {
     if (busy) { again = true; return; }
