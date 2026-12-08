@@ -61,7 +61,7 @@
     }
     api.setSong = (key) => { const h = ED.hash(key) ^ (o.seed || 0); order = clips.slice().sort((a, b) => (ED.hash(a + h) % 997) - (ED.hash(b + h) % 997)); ci = 0; pick(order[0]); t = (o.phase || 0) * 30; };
     api.next = () => { ci = (ci + 1) % order.length; pick(order[ci]); };
-    api.kick = (s) => { kickAt = 1; if (drive < 0.15) return; if (hop <= 0) hopV = Math.min(900, (o.hop ?? 1) * 720 * Math.min(1.2, s) * drive); /* hop only from the floor */ yawT += (ED.hash(beats + ':' + (o.seed || 0)) & 1 ? 1 : -1) * 0.45 * s * (o.turn ?? 1) * drive; accent = 1; };
+    api.kick = (s) => { kickAt = 1; if (drive < 0.15) return; if (hop <= 0) hopV = Math.min(900, (o.hop ?? 1) * 720 * Math.min(1.2, s) * drive); /* hop only from the floor */ yawT += (ED.hash(beats + ':' + (o.seed || 0)) & 1 ? 1 : -1) * 0.45 * s * (o.turn ?? 1) * drive; if (o.yawMax != null) { const b0 = o.yaw || 0; yawT = b0 + clamp(yawT - b0, -o.yawMax, o.yawMax); } accent = 1; };
     pick(order[0]);
     /** advance by dt ms with audio features a (ED.audio) */
     api.update = function (dt, a, speed = 1, now = performance.now()) {
@@ -109,7 +109,7 @@
       if (hop) for (let j = 0; j < NJ; j++) out[j * 3 + 1] += hop;
       yawT += ((o.yaw || 0) - yawT) * Math.min(1, sec * 0.25);
       const sway = Math.sin(swingPh * 0.5) * 0.22 * a.mid * drive;
-      yaw += (yawT + sway - yaw) * Math.min(1, sec * 3.2);
+      yaw += (yawT + sway - yaw) * Math.min(1, sec * 3.2); if (o.yawMax != null) yaw = (o.yaw || 0) + clamp(yaw - (o.yaw || 0), -o.yawMax - 0.2, o.yawMax + 0.2);
       // history (for echo trails)
       hp[hhead].set(out); hy[hhead] = yaw; ht[hhead] = now; hhead = (hhead + 1) % HN; hcount = Math.min(HN, hcount + 1);
       return api;
@@ -136,11 +136,34 @@
   /** skeleton path (all chains) */
   ED.path = (cx, p) => { for (const ch of ED.CHAINS) { cx.moveTo(p[ch[0] * 2], p[ch[0] * 2 + 1]); for (let i = 1; i < ch.length; i++) cx.lineTo(p[ch[i] * 2], p[ch[i] * 2 + 1]); } };
   /** filled body silhouette: torso polygon + tapered limbs + head (s = px per mm) */
-  ED.silhouette = (cx, p, s, grow = 0) => {
+  ED.silhouette = (cx, p, s, grow = 0, k = 1.05) => {
     const W = ED.WIDTH; cx.lineCap = 'round'; cx.lineJoin = 'round';
     cx.beginPath(); cx.moveTo(p[34], p[35]); cx.lineTo(p[44], p[45]); cx.lineTo(p[10], p[11]); cx.lineTo(p[2], p[3]); cx.closePath(); cx.fill();
-    for (const ch of ED.CHAINS) for (let i = 1; i < ch.length; i++) { const a = ch[i - 1], b = ch[i]; cx.lineWidth = (W[a] + W[b]) * s * 1.05 + grow * 2; cx.beginPath(); cx.moveTo(p[a * 2], p[a * 2 + 1]); cx.lineTo(p[b * 2], p[b * 2 + 1]); cx.stroke(); }
+    for (const ch of ED.CHAINS) for (let i = 1; i < ch.length; i++) { const a = ch[i - 1], b = ch[i]; cx.lineWidth = (W[a] + W[b]) * s * k + grow * 2; cx.beginPath(); cx.moveTo(p[a * 2], p[a * 2 + 1]); cx.lineTo(p[b * 2], p[b * 2 + 1]); cx.stroke(); }
     const h = ED.head(p); cx.beginPath(); cx.arc(h.x, h.y, h.r + grow, 0, TAU); cx.fill();
+  };
+  /** Clean body layer for the line-art / hologram styles. Draws the silhouette as ONE filled body (optionally with hologram
+      scan stripes) plus crisp outline rings, through a small scratch canvas so overlapping limbs merge instead of tangling.
+      o: {dpr, k (limb width factor), fill (css colour or null), stripes, alpha (fill), rings: [[css colour, grow px, alpha], ...]} */
+  let scr = null, sx = null;
+  ED.body = (cx, p, s, o) => {
+    if (!scr) { scr = document.createElement('canvas'); sx = scr.getContext('2d'); }
+    const dpr = o.dpr || 1, k = o.k || 0.85, pad = 36; let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+    for (let j = 0; j < NJ; j++) { x0 = Math.min(x0, p[j * 2]); x1 = Math.max(x1, p[j * 2]); y0 = Math.min(y0, p[j * 2 + 1]); y1 = Math.max(y1, p[j * 2 + 1]); }
+    const w = Math.ceil(x1 - x0 + 2 * pad), h = Math.ceil(y1 - y0 + 2 * pad), pw = Math.ceil(w * dpr), ph = Math.ceil(h * dpr);
+    if (scr.width < pw || scr.height < ph) { scr.width = Math.max(scr.width, pw); scr.height = Math.max(scr.height, ph); }
+    const begin = () => { sx.setTransform(1, 0, 0, 1, 0, 0); sx.globalCompositeOperation = 'source-over'; sx.clearRect(0, 0, scr.width, scr.height); sx.setTransform(dpr, 0, 0, dpr, (pad - x0) * dpr, (pad - y0) * dpr); };
+    const blit = (a) => { cx.globalAlpha = a; cx.drawImage(scr, 0, 0, pw, ph, x0 - pad, y0 - pad, w, h); cx.globalAlpha = 1; };
+    if (o.fill) {
+      begin(); sx.fillStyle = sx.strokeStyle = o.fill; ED.silhouette(sx, p, s, 0, k);
+      if (o.stripes) { sx.globalCompositeOperation = 'destination-out'; sx.fillStyle = 'rgba(0,0,0,.6)'; for (let y = Math.floor(y0 - pad); y < y1 + pad; y += 4) sx.fillRect(x0 - pad, y, w, 1.8); }
+      blit(o.alpha ?? 1);
+    }
+    for (const [col, grow, a] of o.rings || []) {
+      begin(); sx.fillStyle = sx.strokeStyle = col; ED.silhouette(sx, p, s, grow, k);
+      sx.globalCompositeOperation = 'destination-out'; sx.fillStyle = sx.strokeStyle = '#000'; ED.silhouette(sx, p, s, 0, k);
+      blit(a);
+    }
   };
   /** contour line art: two offset lines along every limb (tapered by WIDTH) + head ring */
   ED.contour = (cx, p, s, k = 0.85) => {

@@ -28,7 +28,7 @@
    DANCE          two EchoDance figures driven by the FFT: loudness = how much, hub tempo = how fast, bass = knee bounce
                   + big hops (left leaper) and turns on kicks, mids = arm swings, treble = hand flicks; treble also sets
                   how hard the bolts jitter and how many side branches crackle off the limbs
-   4D TIME ECHO   "time lapse": the figures' real past poses linger as dim gold strokes (engine ghost alphas)
+   4D TIME ECHO   "time lapse": two distinct echoes of each figure's real past poses (170 / 360 ms), pushed back and faded fast
    5D AWARENESS   behaviour table (crackle, branches, glow, echoes)
    6D PHASE LIGHT the bolts flare whiter with how fast each figure moves
    The gold lightning is kept on purpose so it still reads like the concept; accents are brand cyan / ice. */
@@ -59,8 +59,8 @@ function onLayout(W, H, portrait) {
 const D = TE.setup({ land: [1400, 760], port: [760, 1280], canvases: ['cvB', 'cvF'], onLayout, behavior: LIGHT_BEHAVIOR, flags: DIM_FLAGS,
   engine: (W, H) => ({ center: [W / 2, H / 2], kickRadius: 560, kickStrength: 220, maxElements: 4, ghostSpacingMs: 100, echoMs: 900, phaseSpeedRef: 260 }) });
 const R = TE.REDUCED ? 0 : 1;
-const dancers = [ED.dancer({ clips: ['twist', 'bounce', 'whirl'], yaw: 0.8, seed: 21, hop: R * 2.2, bounce: 1.3, arms: 1.4 }),
-                 ED.dancer({ clips: ['groove', 'patch', 'lambada'], yaw: -0.5, seed: 33, hop: R * 0.7, arms: 1.1, flick: 1.3 })];
+const dancers = [ED.dancer({ clips: ['twist', 'bounce', 'whirl'], yaw: 0.8, yawMax: 0.6, seed: 21, hop: R * 2.2, bounce: 1.3, arms: 1.2 }),
+                 ED.dancer({ clips: ['groove', 'patch', 'lambada'], yaw: -0.5, yawMax: 0.6, seed: 33, hop: R * 0.7, arms: 1.0, flick: 1.3 })];
 window.__dancers = dancers;
 const hD = dancers.map((d, k) => D.registerElement('figure' + k, { mode: 'trail+phase', params: { phase: 'value', speedRef: 260 } }));
 ED.load().then(() => dancers.forEach((d) => d.setSong(BGS.track ? BGS.track.key || BGS.track.title : '')));
@@ -92,15 +92,16 @@ TE.frame((dt) => {
     const F = L.f[k], p = P2[k], s = F.s, ph = D.phase(hD[k]);
     // 4D time lapse: dim gold strokes of the real past poses
     const gh = D.ghosts(hD[k]), ng = gh.length / 4;
-    for (let j = ng - 1; j >= 0; j--) { const al = gh[j * 4 + 3] * B.echo * 1.6; if (al < 0.02) continue; const q = d.ghostAt((j + 1) * 100, F.cx - (k ? -1 : 1) * (j + 1) * 14 * d.drive, F.fy, s); if (!q) continue;
-      bx.beginPath(); ED.path(bx, q); bx.strokeStyle = rgba(AMBER, Math.min(0.5, al * 0.6)); bx.lineWidth = 3; bx.stroke(); }
+    const dr = Math.min(1, d.drive * 1.8);   // only TWO distinct echoes (poses 170 / 360 ms ago), pushed back and faded fast
+    [[170, 34, 0.34], [360, 68, 0.15]].forEach(([ms, off, al], j) => { const a0 = ng > j + 1 ? al * B.echo * dr : 0; if (a0 < 0.02) return; const q = d.ghostAt(ms, F.cx - (k ? -1 : 1) * off * dr, F.fy, s); if (!q) return;
+      bx.beginPath(); ED.path(bx, q); bx.strokeStyle = rgba(AMBER, a0 * 0.35); bx.lineWidth = 6; bx.stroke(); bx.strokeStyle = rgba(GOLD, a0); bx.lineWidth = 1.8; bx.stroke(); });
     const rnd = ED.rng(seed * 7 + k * 101), disp = (0.18 + 0.4 * a.treble) * B.crackle * (0.3 + 0.7 * mo) + 0.06;
     const path = figurePath(p, s, rnd, disp), hot = Math.min(1, ph.a + pulse * 0.5);
     bx.globalAlpha = 0.25 + 0.25 * pulse; bx.drawImage(TE.soft(AMBER), p[0] - 170, p[1] - 220, 340, 380); bx.globalAlpha = 1;
     strokeBolt(bx, path, Math.min(1, (0.7 + 0.3 * mo) * B.glow), hot);
     // side branches off the limbs: treble + kick bursts
     burst[k] = Math.max(0, burst[k] - dt / 400);
-    const nb = Math.round(((1 + a.treble * 9) * B.branches + burst[k] * 10) * d.drive);
+    const nb = Math.round(((1 + a.treble * 6) * B.branches + burst[k] * 6) * d.drive);
     const br = new Path2D(), ice = new Path2D(), bc = (P) => ({ moveTo: (x, y) => P.moveTo(x, y), lineTo: (x, y) => P.lineTo(x, y) });
     for (let i = 0; i < nb; i++) {
       const j = [20, 25, 19, 24, 4, 8, 17, 22, 14][Math.floor(rnd() * 9)], x0 = p[j * 2], y0 = p[j * 2 + 1], dx = x0 - p[0], dy = y0 - p[1], base = Math.atan2(dy, dx);

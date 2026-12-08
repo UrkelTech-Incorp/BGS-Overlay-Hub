@@ -26,9 +26,9 @@
 </div></div>
 <script src="/lib/hub.js"></script><script src="/lib/bgs-dimension-engine.js"></script><script src="/lib/time-echo.js"></script><script src="/lib/echo-dance.js"></script><script>
 /* 37. ECHO LINE DANCER — dimension engine (4D / 5D / 6D), ?d4=0 ?d5=0 ?d6=0, ?layout=portrait|landscape
-   DANCE          EchoDance mocap driven by the FFT: loudness = how much, hub tempo = how fast, bass = knee bounce and
+   DANCE          EchoDance mocap (limited body turn so the dancer stays readable) driven by the FFT: loudness = how much, hub tempo = how fast, bass = knee bounce and
                   hops / turns on kicks (with a spark burst at both feet), mids = arm swings, treble = hand flicks + sparks
-   4D TIME ECHO   four ghost copies = the dancer's real poses 90..360 ms ago (engine ghost alphas)
+   4D TIME ECHO   two ghost copies = the dancer's real poses 160 / 340 ms ago, pushed back and faded fast (engine ghost gate)
    5D AWARENESS   behaviour table (glow, sparks, ghosts, panel)
    6D PHASE LIGHT the line glow heats up with how fast the dancer moves
    The warm orange line glow is kept on purpose so it still reads like the concept; the panel is brand cyan. */
@@ -58,7 +58,7 @@ function onLayout(W, H, portrait) {
 }
 const D = TE.setup({ land: [1280, 760], port: [760, 1280], canvases: ['cvB', 'cvF'], onLayout, behavior: LINE_BEHAVIOR, flags: DIM_FLAGS,
   engine: (W, H) => ({ center: [W / 2, H / 2], kickRadius: 520, kickStrength: 220, maxElements: 4, ghostSpacingMs: 90, echoMs: 900, phaseSpeedRef: 260 }) });
-const dancer = ED.dancer({ clips: ['twist', 'bounce', 'groove', 'whirl', 'patch'], yaw: 0.6, seed: 5, hop: TE.REDUCED ? 0 : 1.3, arms: 1.25, flick: 1.2 });
+const dancer = ED.dancer({ clips: ['twist', 'bounce', 'groove', 'whirl', 'patch'], yaw: 0.6, yawMax: 0.5, seed: 5, hop: TE.REDUCED ? 0 : 1.1, arms: 0.95, flick: 1.1 });
 window.__dancers = [dancer];
 const hD = D.registerElement('dancer', { mode: 'trail+phase', params: { phase: 'value', speedRef: 260 } });
 ED.load().then(() => dancer.setSong(BGS.track ? BGS.track.key || BGS.track.title : ''));
@@ -67,11 +67,13 @@ const P2 = new Float32Array(52);
 function burst(n, sp) { const p = dancer.pose2d(L.cx, L.fy, L.s, P2); for (const j of [4, 8]) for (let i = 0; i < n; i++) { const a = -Math.PI / 2 + (Math.random() - 0.5) * 2.6, v = 80 + Math.random() * 260 * sp; sparks.spawn(p[j * 2], p[j * 2 + 1], Math.cos(a) * v, Math.sin(a) * v, 350 + Math.random() * 500, 1.6 + Math.random() * 2.4, Math.random() < 0.4 ? C.white : (Math.random() < 0.5 ? ORANGE : HOT), 520); } }
 D.onKick((s) => { dancer.kick(s); if (L && dancer.drive > 0.2) burst(Math.round(10 * s * D.getBehavior().sparks), s); });
 BGS.bindArt($('tile'));
-function line(cx, p, s, a, heat, wide) {
-  cx.beginPath(); ED.contour(cx, p, s, 0.8);
-  if (wide) { cx.strokeStyle = rgba(ORANGE, 0.16 * a); cx.lineWidth = 8; cx.stroke(); }
-  cx.strokeStyle = rgba(TE.mix(ORANGE, HOT, heat), 0.85 * a); cx.lineWidth = 2.4; cx.stroke();
-  cx.strokeStyle = rgba(CREAM, 0.9 * a); cx.lineWidth = 0.9; cx.stroke();
+const K = 0.8; // limb width factor of the line-art body
+/** one dancer copy: dark body (hides what is behind it) + faint warm fill + crisp outline rings + a single skeleton line */
+function fig(q, s, o) {
+  bx.globalCompositeOperation = 'source-over'; bx.fillStyle = bx.strokeStyle = `rgba(16,25,35,${o.ink})`; ED.silhouette(bx, q, s, 0, K);
+  bx.globalCompositeOperation = 'lighter';
+  ED.body(bx, q, s, { dpr: TE.dpr, k: K, fill: rgba(ORANGE, 1), alpha: o.fill, rings: [[rgba(ORANGE, 1), o.wide, o.glow], [rgba(o.hot, 1), 3.2, o.edge], [rgba(CREAM, 1), 1.4, o.core]] });
+  if (o.skel) { bx.beginPath(); ED.path(bx, q); bx.strokeStyle = rgba(CREAM, o.skel); bx.lineWidth = 1; bx.stroke(); }
 }
 let wav = 0;
 TE.frame((dt) => {
@@ -83,13 +85,17 @@ TE.frame((dt) => {
   bx.globalCompositeOperation = 'lighter';
   // floor glow + reflection
   bx.globalAlpha = 0.35 + 0.4 * pulse; bx.drawImage(TE.soft(ORANGE), cx - 260, fy - 26, 520, 52); bx.globalAlpha = 1;
-  bx.save(); bx.translate(0, fy * 2); bx.scale(1, -1); line(bx, p, s, 0.16 * B.glow, 0, false); bx.restore();
-  // 4D ghost copies: the real poses 90..360 ms ago, trailing behind
-  const gh = D.ghosts(hD), ng = Math.min(4, gh.length / 4);
-  for (let k = ng - 1; k >= 0; k--) { const al = gh[k * 4 + 3] * B.echo * 2.2; if (al < 0.02) continue; const q = dancer.ghostAt((k + 1) * 90, cx - (k + 1) * 24 * dancer.drive, fy, s); if (!q) continue;
-    bx.beginPath(); ED.contour(bx, q, s, 0.8); bx.strokeStyle = rgba(CREAM, Math.min(0.7, al * 0.8)); bx.lineWidth = 1.4; bx.stroke(); bx.strokeStyle = rgba(ORANGE, Math.min(0.3, al * 0.3)); bx.lineWidth = 5; bx.stroke(); }
-  // the dancer (6D: hotter when moving fast)
-  const ph = D.phase(hD); line(bx, p, s, Math.min(1, (0.75 + 0.25 * mo) * B.glow + pulse * 0.2), Math.min(1, ph.a * 0.9 + pulse * 0.4), true);
+  bx.save(); bx.translate(0, fy * 2); bx.scale(1, -1); bx.beginPath(); ED.path(bx, p); bx.strokeStyle = rgba(ORANGE, 0.16 * B.glow); bx.lineWidth = 2; bx.stroke(); bx.restore();
+  // 4D ghost copies: only TWO, the real poses 160 / 340 ms ago, each pushed back (left) so it reads as a separate ghost, fading fast
+  const gh = D.ghosts(hD), copies = [[160, 54, 0.55], [340, 108, 0.26]], dr = Math.min(1, dancer.drive * 1.8);
+  for (let k = copies.length - 1; k >= 0; k--) {
+    const [ms, off, al] = copies[k], a0 = gh.length > 4 * (k + 1) ? al * B.echo * dr : 0; if (a0 < 0.03) continue;
+    const q = dancer.ghostAt(ms, cx - off * dr, fy, s); if (!q) continue;
+    fig(q, s, { ink: 0.4 * a0 / al, fill: 0.04, wide: 5, glow: 0.12 * a0 / al, hot: ORANGE, edge: 0.55 * a0 / al, core: 0.35 * a0 / al });
+  }
+  // the dancer: the brightest, clearest figure (6D: hotter when moving fast)
+  const ph = D.phase(hD), heat = Math.min(1, ph.a * 0.9 + pulse * 0.4), gl = (0.7 + 0.3 * mo) * B.glow;
+  fig(p, s, { ink: 0.78, fill: 0.26, wide: 8, glow: Math.min(1, 0.22 * gl), hot: TE.mix(ORANGE, HOT, heat), edge: Math.min(1, 0.95 * gl), core: Math.min(1, 0.95 * gl), skel: 0.28 });
   if (ph.a > 0.03) { bx.globalAlpha = Math.min(0.7, ph.a * 0.5); bx.drawImage(TE.soft(ORANGE), p[0] - 180, p[1] - 240, 360, 360); bx.globalAlpha = 1; }
   for (const j of [4, 8]) { const gz = 16 + 46 * (a.bass * 0.6 + pulse * 0.6) * mo; bx.drawImage(TE.glow(HOT), p[j * 2] - gz / 2, p[j * 2 + 1] - gz / 2, gz, gz); }
   if (a.playing && dancer.drive > 0.2 && Math.random() < a.treble * B.sparks * dt / 40) burst(1, 0.6);

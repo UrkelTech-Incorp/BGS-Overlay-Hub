@@ -120,3 +120,17 @@ test('Time Echo II pages and libs are served', async () => {
     for (const d of PACK) { const r = await fetch(`${base}/overlay/${d}`); assert.equal(r.status, 200, d); assert.match(await r.text(), /<div id="stage" data-w="\d+" data-h="\d+">/); }
   } finally { await hub.stop(); }
 });
+
+test('v1.5.1: dancer echoes stay few and distinct (36: 3 copies, 37: 2, 38: 2), 36 / 37 draw a merged body with a limited turn', () => {
+  const copies = (d) => { const m = read(`public/overlays/${d}.html`).match(/copies = (\[\[.*?\]\]),/); assert.ok(m, d + ' copies list'); return JSON.parse(m[1]); };
+  const ranges = { echoholo: 3, echoline: 2 };
+  for (const [d, n] of Object.entries(ranges)) {
+    const c = copies(d); assert.equal(c.length, n, d + ' copy count');
+    for (let i = 1; i < c.length; i++) { assert.ok(c[i][0] - c[i - 1][0] >= 120, d + ' copies spaced in time'); assert.ok(c[i][1] - c[i - 1][1] >= 30, d + ' copies spaced in position'); assert.ok(c[i][2] < c[i - 1][2], d + ' older copies fade'); }
+    const html = read(`public/overlays/${d}.html`); assert.match(html, /ED\.body\(/, d + ' merged body'); assert.match(html, /yawMax: 0\.\d+/, d + ' limited turn');
+  }
+  const l = read('public/overlays/echolight.html'); assert.match(l, /\[\[170, 34, 0\.34\], \[360, 68, 0\.15\]\]/, '38 two distinct echoes');
+  const ED = loadDance(); const d = ED.dancer({ clips: ['groove'], yaw: 0.4, yawMax: 0.3 }); d.setSong('z');
+  let now = 0, worst = 0; for (let i = 0; i < 600; i++) { now += 16; if (i % 10 === 0) d.kick(1.4); d.update(16, AUD({ bass: 0.9, mid: 0.6, treble: 0.4, level: 0.7, pulse: 0.9, motion: 1 }), 1, now); worst = Math.max(worst, Math.abs(d.yaw - 0.4)); }
+  assert.ok(worst < 0.3 + 0.2 + 0.01, 'yaw stays near its base angle: ' + worst);
+});

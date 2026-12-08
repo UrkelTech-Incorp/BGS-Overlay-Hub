@@ -24,9 +24,9 @@
 </div></div>
 <script src="/lib/hub.js"></script><script src="/lib/bgs-dimension-engine.js"></script><script src="/lib/time-echo.js"></script><script src="/lib/echo-dance.js"></script><script>
 /* 36. ECHO HOLOGRAM — dimension engine (4D / 5D / 6D), ?d4=0 ?d5=0 ?d6=0, ?layout=portrait|landscape
-   DANCE          EchoDance mocap driven by the FFT: loudness = how much, hub tempo = how fast, bass = knee bounce,
+   DANCE          EchoDance mocap (limited body turn so the hologram stays readable) driven by the FFT: loudness = how much, hub tempo = how fast, bass = knee bounce,
                   hops and turns on kicks, mids = arm swings, treble = wrist flicks + glints at the hands
-   4D TIME ECHO   three afterimages = the dancer's real poses 110 / 220 / 330 ms ago (engine ghost alphas)
+   4D TIME ECHO   three afterimages = the dancer's real poses 140 / 280 / 420 ms ago, stepped back and fading fast (engine ghost gate)
    5D AWARENESS   behaviour table (rings, beams, orbit speed, afterimages)
    6D PHASE LIGHT the hologram brightens and shifts hue with how fast the dancer moves */
 const DIM_FLAGS = { enable4D: true, enable5D: true, enable6D: true };
@@ -53,7 +53,7 @@ function onLayout(W, H, portrait) {
 }
 const D = TE.setup({ land: [1200, 760], port: [760, 1240], canvases: ['cvB', 'cvF'], onLayout, behavior: HOLO_BEHAVIOR, flags: DIM_FLAGS,
   engine: (W, H) => ({ center: [W / 2, H / 2], kickRadius: 520, kickStrength: 220, maxElements: 4, ghostSpacingMs: 110, echoMs: 900, phaseSpeedRef: 260 }) });
-const dancer = ED.dancer({ clips: ['groove', 'bounce', 'twist', 'patch', 'whirl', 'lambada'], yaw: 0.35, seed: 11, hop: TE.REDUCED ? 0 : 1 });
+const dancer = ED.dancer({ clips: ['groove', 'bounce', 'twist', 'patch', 'whirl', 'lambada'], yaw: 0.35, yawMax: 0.45, seed: 11, hop: TE.REDUCED ? 0 : 0.9, arms: 0.85 });
 window.__dancers = [dancer];
 const hD = D.registerElement('dancer', { mode: 'trail+phase', params: { phase: 'value', speedRef: 260 } });
 ED.load().then(() => dancer.setSong(BGS.track ? BGS.track.key || BGS.track.title : ''));
@@ -61,12 +61,13 @@ const sparks = TE.sparks(160);
 let ripples = [], orbit = 0, spin = 0;
 D.onKick((s) => { dancer.kick(s); ripples.push({ t: performance.now(), s }); if (ripples.length > 6) ripples.shift(); });
 BGS.bindArt($('tile'));
-function holo(cx, p, s, a, bright) {
-  cx.fillStyle = cx.strokeStyle = rgba(C.cyan, 0.07 * a); ED.silhouette(cx, p, s, 0);
-  cx.beginPath(); ED.contour(cx, p, s, 0.9);
-  cx.strokeStyle = rgba(C.cyan, 0.22 * a); cx.lineWidth = 5; cx.stroke();
-  cx.strokeStyle = rgba(TE.mix(C.cyan, C.white, bright), 0.9 * a); cx.lineWidth = 1.4; cx.stroke();
-  cx.beginPath(); ED.path(cx, p); cx.strokeStyle = rgba(C.ice, 0.3 * a); cx.lineWidth = 1; cx.stroke();
+const K = 0.85; // limb width factor of the hologram body
+/** one hologram copy: faint dark underlay (dims what is behind), translucent striped body, crisp outline, one skeleton line */
+function holo(cx, p, s, o) {
+  cx.globalCompositeOperation = 'source-over'; cx.fillStyle = cx.strokeStyle = `rgba(16,25,35,${o.ink})`; ED.silhouette(cx, p, s, 0, K);
+  cx.globalCompositeOperation = 'lighter';
+  ED.body(cx, p, s, { dpr: TE.dpr, k: K, fill: rgba(TE.mix(C.cyan, C.blue, 0.3), 1), stripes: true, alpha: o.fill, rings: [[rgba(C.cyan, 1), 6, o.glow], [rgba(TE.mix(C.cyan, C.white, o.bright), 1), 2.4, o.edge]] });
+  if (o.skel) { cx.beginPath(); ED.path(cx, p); cx.strokeStyle = rgba(C.ice, o.skel); cx.lineWidth = 1; cx.stroke(); }
 }
 const P2 = new Float32Array(52);
 TE.frame((dt) => {
@@ -96,12 +97,15 @@ TE.frame((dt) => {
     for (let i = 0; i < n; i++) { const t0 = i / n * TAU + spin * (k % 2 ? -1 : 1); bx.beginPath(); bx.ellipse(cx, fy, r, r * 0.24, 0, t0, t0 + TAU / n * 0.55); bx.stroke(); } }
   const pnow = performance.now(); ripples = ripples.filter((r) => pnow - r.t < 1300);
   for (const r of ripples) { const k = (pnow - r.t) / 1300, rr = rx * (0.2 + k * 1.1); bx.strokeStyle = rgba(C.ice, (1 - k) * 0.7 * r.s * mo); bx.lineWidth = 2.5 * (1 - k) + 0.5; bx.beginPath(); bx.ellipse(cx, fy, rr, rr * 0.24, 0, 0, TAU); bx.stroke(); }
-  // 4D afterimages: the real poses 110 / 220 / 330 ms ago, drifting back
-  const gh = D.ghosts(hD), ng = Math.min(3, gh.length / 4);
-  for (let k = ng - 1; k >= 0; k--) { const al = gh[k * 4 + 3] * B.echo * 2; if (al < 0.02) continue; const q = dancer.ghostAt((k + 1) * 110, cx - (k + 1) * 18 * dancer.drive, fy - 6, s); if (q) holo(bx, q, s, Math.min(0.8, al), 0); }
-  // the hologram (6D: brighter / whiter when moving fast) + flicker
-  const ph = D.phase(hD), flick = TE.REDUCED ? 1 : 0.85 + 0.15 * Math.sin(tnow * 53) * Math.sin(tnow * 7.3);
-  holo(bx, p, s, flick * (0.85 + 0.15 * mo), Math.min(1, ph.a * 0.8 + pulse * 0.3));
+  // 4D afterimages: THREE faded copies, the real poses 140 / 280 / 420 ms ago, stepped back (left) so each reads as its own ghost
+  const gh = D.ghosts(hD), copies = [[140, 34, 0.5], [280, 68, 0.3], [420, 102, 0.16]], dr = Math.min(1, dancer.drive * 1.8);
+  for (let k = copies.length - 1; k >= 0; k--) {
+    const [ms, off, al] = copies[k], a0 = gh.length > 4 * (k + 1) ? al * B.echo * dr : 0; if (a0 < 0.03) continue; const f = a0 / al;
+    const q = dancer.ghostAt(ms, cx - off * dr, fy - 6, s); if (q) holo(bx, q, s, { ink: 0.25 * f, fill: 0.22 * f * (al / 0.5) + 0.04, glow: 0.12 * f, edge: Math.min(1, al * 1.5 * f), bright: 0, skel: 0 });
+  }
+  // the hologram: the brightest, clearest figure (6D: whiter when moving fast) + flicker
+  const ph = D.phase(hD), flick = TE.REDUCED ? 1 : 0.9 + 0.1 * Math.sin(tnow * 53) * Math.sin(tnow * 7.3), fa = flick * (0.85 + 0.15 * mo);
+  holo(bx, p, s, { ink: 0.5, fill: 0.34 * fa, glow: 0.3 * fa, edge: Math.min(1, 0.95 * fa), bright: Math.min(1, ph.a * 0.8 + pulse * 0.3), skel: 0.3 });
   if (ph.a > 0.03) { bx.globalAlpha = Math.min(0.8, ph.a * 0.6); bx.drawImage(TE.soft([ph.r * 255, ph.g * 255, ph.b * 255]), p[0] - 180 * s / 0.25, p[1] - 220 * s / 0.25, 360 * s / 0.25, 360 * s / 0.25); bx.globalAlpha = 1; }
   // treble glints at the hands / feet
   for (const j of [20, 25, 4, 8]) { const gz = (8 + 22 * a.treble * B.glints) * (0.3 + 0.7 * mo); bx.drawImage(TE.glow(C.cyan), p[j * 2] - gz / 2, p[j * 2 + 1] - gz / 2, gz, gz); }

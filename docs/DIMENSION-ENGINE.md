@@ -222,9 +222,9 @@ Each page has its own 7-row behaviour table (`CARD_BEHAVIOR`, `WAVE_BEHAVIOR`, `
 | 33 Echo Stage | 1 (the cover: drift + scale) | ghost frames of the breathing cover, kick frame expanding | glow behind the cover |
 | 34 Echo City | 21 towers (v = height) | hollow glass top at each tower's recent peak (max of `ghosts()` heights) | warm / cool glow at rising / falling tower tops |
 | 35 Echo Sunset | 5 dancers (hips, v = drive) | dark motion smears = the dancers' real poses 70-350 ms ago, alpha from `ghosts()` | rim light brightens with dancer speed |
-| 36 Echo Hologram | 1 dancer | 3 afterimages, poses 110 / 220 / 330 ms ago | hologram brightens / shifts hue with speed |
-| 37 Echo Line Dancer | 1 dancer | 4 ghost copies, poses 90-360 ms ago | line glow heats up with speed |
-| 38 Echo Lightning | 2 figures | "time lapse" strokes of past poses | bolts flare whiter with speed |
+| 36 Echo Hologram | 1 dancer | 3 afterimages (filled, striped hologram bodies), poses 140 / 280 / 420 ms ago, stepped back and fading fast | hologram brightens / shifts hue with speed |
+| 37 Echo Line Dancer | 1 dancer | 2 ghost outline copies, poses 160 / 340 ms ago, stepped back | line glow heats up with speed |
+| 38 Echo Lightning | 2 figures | 2 distinct echoes of past poses per figure (170 / 360 ms) | bolts flare whiter with speed |
 
 ### FFT-driven dance (`public/lib/echo-dance.js`)
 
@@ -235,5 +235,6 @@ Each page has its own 7-row behaviour table (`CARD_BEHAVIOR`, `WAVE_BEHAVIOR`, `
 - **bass**: knee-bend bounce from pulse + bass; engine kicks (`D.onKick`) trigger hops (from the floor only) and small body turns.
 - **mids**: two-beat pendulum arm swing about the shoulders and a torso sway.
 - **treble**: wrist / hand flicks and head accents; the styles also use it for sparks, glints and lightning branches.
+- `opts.yawMax` limits how far kicks can turn a dancer from its base angle (36 and 37 use it so the body stays readable); `EchoDance.body()` draws a merged filled body + outline rings (36, 37) so overlapping limbs never tangle.
 - Every pose is kept for ~1.2 s; `dancer.ghostAt(ms)` returns the real past pose for the echo trails, with alphas from `D.ghosts(h)` (so `?d4=0` removes the trails).
 
