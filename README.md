@@ -2,7 +2,7 @@
 **BGS || Aurasonic || Visual Core** · Blu-BGS Studios
 
 Your own "now playing" overlays for OBS, replacing the third-party music.omegadev.xyz one.
-38 styles (the original 15, the 13-style **Depth pack** of 3D overlays, the 4-style **Time Echo pack** and the 6-style **Time Echo II** scenes), all transparent, all reading the same live song info. The song can come from:
+39 styles (the original 15, the 13-style **Depth pack** of 3D overlays, the 4-style **Time Echo pack**, the 6-style **Time Echo II** scenes and **39 Divino Cat**), all transparent, all reading the same live song info. The song can come from:
 
 | # | Source | How it works |
 |---|--------|--------------|
@@ -134,6 +134,16 @@ Built from Tevin's third batch of "Time Echo" concept images, on the same dimens
 | 38 | Echo Lightning | Two human bodies made of gold light with real volume (a man, and a woman with long hair), lightning strands running through them and crackling along and off the body, one leaping and one dancing, with branches crackling off the limbs on the treble and lingering "time lapse" echoes; small TRACK // TIME ECHO panel | `/overlay/echolight` | 1400 × 760 | 760 × 1280 |
 
 **How the dancers move (35-38):** they play the same recorded motion capture as Neon Suit and Electric Duo (`public/mocap/clips.json`), but the live FFT drives it (`public/lib/echo-dance.js`): loudness decides how much they dance (silence = they ease into a standing pose and stop), the tempo sets how fast the moves play, bass gives a knee bounce on every beat plus hops and turns on kicks, mids swing the arms, and treble flicks the wrists and head (plus sparks, glints or lightning branches). They change dance every 16 beats and on every new song. The echo trails redraw the dancers' real poses from a moment ago. Since v1.5.3, 36-38 draw lit, volumetric human bodies on the moving skeleton (`public/lib/echo-body.js`): a seamless body (shoulders, chest or bust, waist, hips, glutes, muscle-shaped arms and legs), a head with skull, jaw and face, hair that swings behind the motion, hands with fingers and a thumb, bare feet or sneakers, lit from inside with rim light and a soft glow, plus face, anatomy or clothing lines. The current dancer hides the ghosts behind it so the pose stays clean. Since v1.5.4, 37 and 38 paint a solid, shaded body: every part has a material (jacket, pants, sneakers, skin, hair, or light) and is shaded like a cylinder or sphere toward a key light, back to front, so arms and legs in front read in 3D. On a slow PC the engine's automatic quality step-down drops the outer glow and the wide soft rim.
+
+## Divino Cat (39), new in v1.6.0
+
+Made from Tevin's "Divino!!" clip: the fluffy white cartoon cat dances alone on a glossy black floor that mirrors it.
+
+| # | Style | What it looks like | OBS URL | OBS size (16:9) | 9:16 size |
+|---|---|---|---|---|---|
+| 39 | Divino Cat | A fluffy white cat with pointed ears (pink insides), small black sunglasses, a thick silver chain, a white sweatshirt and sweatpants with ribbed cuffs and chunky white sneakers, shaded like a plush 3D toy with soft fur edges and a cool back rim light. It dances the clip's routine to the music on a small glossy floor patch with a faint blue-white horizon line and its mirror reflection; everything around it is transparent. Small NOW PLAYING panel (cover, title, artist, progress) beside it (16:9) or below it (9:16) | `/overlay/divinocat` | 1400 × 760 | 760 × 1280 |
+
+**How the cat dances:** `public/lib/divino-cat.js` holds the clip's routine as 17 key poses in order (relaxed stand, wide crouch with the arms swinging out, shoulder roll, arm wave, knee lift with a paw over the eyes, arm throw, arm up with a chest pop, arms in, body wave, pointing at the camera twice, arm sweep, step forward, wide-stance point, blown kiss, relaxed steps). The live FFT drives it like 35-38: loudness decides how much it dances (silence, pause or no music = it eases back into the standing pose and stops), the tempo sets how fast it hits the poses (one pose every 2 beats), bass gives a squat bounce on every beat, kicks give a little hop with squash and stretch, mids sway the hips and torso, and treble bobs the head and flicks the paws. Every value runs through a soft spring so the plush body overshoots and settles. `?floor=0` hides the floor patch and the reflection.
 
 Options: the same as the Time Echo pack (`layout`, `d4/d5/d6`, `debug`, `quality`, `dpr`, `scale`, `pos`, `speed`, `pause`, `badge`, `motion=reduced`). `panel=0` makes Echo City and Echo Sunset transparent (no sky / ground). Echo City, Echo Sunset, Echo Line Dancer and Echo Lightning keep the warm orange / gold glow of the concept art on purpose; their panels and text use the brand colours.
 
@@ -271,7 +281,7 @@ npm run demo       # sample songs, no Windows needed
 tools/verify-csharp-dsp.sh                          # needs Mono (mcs): compiles windows/pc-audio.cs as C# 5 and checks its FFT/bins/AGC/beat output against src/audio/pcdsp.js
 node tools/feed-audio.js 7788 groove:30 [pc-audio]    # synthetic feeder: pretends to be the phone, or the PC audio source with the 3rd argument
 python3 tools/shoot.py && python3 tools/post_shots.py   # regenerate screenshots (needs Playwright + Chrome)
-python3 tools/shoot_time_echo2.py                     # Time Echo II previews (33-38), black composites, pose strips, contact sheet
+python3 tools/shoot_time_echo2.py                     # Time Echo II previews (33-38) + 39 Divino Cat, black composites, pose strips, contact sheet
 python3 tools/shoot_time_echo.py                      # Time Echo pack previews + frame times + contact sheet in previews/time-echo/
 python3 tools/shoot_1080p.py                          # regenerate previews/1080p/*.png (1920x1080, transparent) + previews/new-styles-contact-sheet.png
 python3 tools/make_sample_covers.py                   # re-draw the SAMPLE covers + BGS placeholder in public/samples/

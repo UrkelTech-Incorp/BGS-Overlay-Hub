@@ -11,7 +11,8 @@ OUT = os.environ.get('TE2_OUT', f'{ROOT}/previews/time-echo-2'); BLK = f'{OUT}/b
 # name, label, gallery #, 16:9 size, 9:16 size, sample cover index, dancer?
 STYLES = [('echostage', 'Echo Stage', 33, (1280, 720), (720, 1280), 0, False), ('echocity', 'Echo City', 34, (1600, 900), (900, 1600), 1, False),
           ('echosunset', 'Echo Sunset', 35, (1600, 900), (900, 1600), 2, True), ('echoholo', 'Echo Hologram', 36, (1200, 760), (760, 1240), 3, True),
-          ('echoline', 'Echo Line Dancer', 37, (1280, 760), (760, 1280), 0, True), ('echolight', 'Echo Lightning', 38, (1400, 760), (760, 1280), 1, True)]
+          ('echoline', 'Echo Line Dancer', 37, (1280, 760), (760, 1280), 0, True), ('echolight', 'Echo Lightning', 38, (1400, 760), (760, 1280), 1, True),
+          ('divinocat', 'Divino Cat', 39, (1400, 760), (760, 1280), 2, True)]
 # shot, query, feed plan (None = no audio), playing, seconds before the shot, portrait?
 SHOTS = [('groove', '', 'groove:60', True, 7, False), ('drop', '', 'groove:8,build:8,drop:30', True, 17.6, False),
          ('paused', '', None, False, 4, False), ('portrait', '&layout=portrait', 'groove:60', True, 8.3, True),

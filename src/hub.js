@@ -16,7 +16,7 @@ const { PcAudioSource } = require('./sources/pcaudio');
 const { AudioArbiter } = require('./audio/arbiter');
 const { sampleTrack } = require('./sources/mock');
 
-const VERSION = '1.5.4';
+const VERSION = '1.6.0';
 const PUBLIC = path.join(__dirname, '..', 'public');
 const OVERLAYS = ['card', 'chrome', 'vinyl', 'spectrum', 'glitch', 'minimal', 'pulse', 'ticker', 'splash', 'waveform', 'drip', 'hex', 'warp', 'suit', 'duo',
   // Depth pack: 13 3D styles (public/lib/fx.js + depth3d.js)
@@ -24,7 +24,9 @@ const OVERLAYS = ['card', 'chrome', 'vinyl', 'spectrum', 'glitch', 'minimal', 'p
   // Time Echo pack: 4 audio-reactive styles on the dimension engine (public/lib/time-echo.js)
   'echocard', 'echowave', 'echoburst', 'echovinyl',
   // Time Echo II: 6 scenes from the third concept batch (stage, city, sunset + FFT-driven dancers, public/lib/echo-dance.js)
-  'echostage', 'echocity', 'echosunset', 'echoholo', 'echoline', 'echolight'];
+  'echostage', 'echocity', 'echosunset', 'echoholo', 'echoline', 'echolight',
+  // 39: the fluffy white dancing cat from the "Divino!!" clip (public/lib/divino-cat.js)
+  'divinocat'];
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.woff2': 'font/woff2', '.ttf': 'font/ttf', '.svg': 'image/svg+xml', '.png': 'image/png', '.json': 'application/json', '.ico': 'image/x-icon', '.glb': 'model/gltf-binary', '.mp4': 'video/mp4' };
 
 // "Local" = the request comes from this very PC (loopback, or one of this PC's own addresses).

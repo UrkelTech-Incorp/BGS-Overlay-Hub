@@ -241,3 +241,12 @@ Each page has its own 7-row behaviour table (`CARD_BEHAVIOR`, `WAVE_BEHAVIOR`, `
 - v1.5.4: `body.items` lists every part with a material (`jacket` / `pants` / `shoe` / `skin` / `hair`), a depth (`g`: far limbs < ponytail < legs < neck < torso < head < hair < near limbs) and a shading axis (`cyl` = [ax, ay, bx, by, halfWidth]) or centre + radius. `style.solid = { mats, hl, shadow, edge, alpha }` paints the parts back to front, each filled with its material and shaded toward the key light (cylinder gradient across limbs, sphere gradient on torso / head / hands / feet) with a soft dark inner edge, then composites it solid; rims, glow and lines go on top. 37 uses it for the clothed man, 38 for the bodies of light (plus lightning strands through every limb via `edgeFx` with `edgeBand: 0`). 36 does not use it.
 - Every pose is kept for ~1.2 s; `dancer.ghostAt(ms)` returns the real past pose for the echo trails, with alphas from `D.ghosts(h)` (so `?d4=0` removes the trails).
 
+## 39 Divino Cat (v1.6.0)
+
+`divinocat` uses `TimeEcho.setup` / `TimeEcho.frame` / `TimeEcho.fitTitle` and reads the FFT through `EchoDance.audio(D, BGS)`, but draws its own character from `public/lib/divino-cat.js`:
+
+- `DivinoCat.dancer()` plays the clip's routine (17 key poses, `DivinoCat.MOVES`) on the hub tempo, one pose hit every 2 beats. drive = engine motion × (level + bass), the same formula as `EchoDance`; drive 0 freezes the routine and blends to `DivinoCat.STAND`. Bass = squat bounce, `D.onKick` = hop + squash, mids = hip sway / lean, treble = head bob / paw flicks. All pose values run through damped springs.
+- `DivinoCat.rig(pose)` is a small 2D rig (units, y up, floor 0) with 2-bone IK for arms and legs (bone lengths are kept, planted feet stay on the floor).
+- `DivinoCat.paint(ctx, pose, x, y, s, opts)` renders the cat to an offscreen canvas (shaded parts, fur strands under and over every outline, back rim light), then the local floor patch, horizon line, faded mirror reflection, soft halo and the cat. On the engine's quality step-down (`lite`) it skips the rim light, blur and halo.
+- 5D: `CAT_BEHAVIOR` rows set how hard it dances, the rim light and the floor line glow. 6D: `D.phase()` brightens the rim light with speed. 4D: `D.ghosts()` only lifts the reflection strength (no echo copies, to match the clip).
+

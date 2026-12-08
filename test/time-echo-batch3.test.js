@@ -15,7 +15,7 @@ const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8');
 test('the 6 Time Echo II styles are gallery 33-38, listed in settings / README / gallery tools; the first 32 are unchanged', () => {
   assert.deepEqual(OVERLAYS.slice(32, 38), PACK);
   assert.deepEqual(OVERLAYS.slice(28, 32), ['echocard', 'echowave', 'echoburst', 'echovinyl']);
-  assert.equal(OVERLAYS.length, 38);
+  assert.ok(OVERLAYS.length >= 38); // 39+ added after the pack
   const settings = read('public/settings.html'), readme = read('README.md'), shots = read('tools/post_shots.py');
   for (const d of PACK) {
     assert.match(settings, new RegExp(`\\['${d}',`), 'settings ' + d);

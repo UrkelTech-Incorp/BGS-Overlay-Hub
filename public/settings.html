@@ -109,7 +109,8 @@ const OV=[
 ['echosunset','Echo Sunset','Sunset stage: five silhouettes dance to the music with dark motion-smear echoes, spotlight, smoke and crowd.',1600,900],
 ['echoholo','Echo Hologram','Cyan hologram dancer on a ring platform, dancing to the music with afterimages; floating panel with the live cover.',1200,760],
 ['echoline','Echo Line Dancer','Glowing line-art dancer with ghost copies and sparks at the feet; cyan AUDIO VISUALIZER panel with the song.',1280,760],
-['echolight','Echo Lightning','Two lightning figures dance to the music, crackling with the treble; small TRACK // TIME ECHO panel.',1400,760]];
+['echolight','Echo Lightning','Two lightning figures dance to the music, crackling with the treble; small TRACK // TIME ECHO panel.',1400,760],
+['divinocat','Divino Cat','The fluffy white cat in sunglasses and a silver chain dances to the music on a glossy black floor that mirrors it; small NOW PLAYING panel.',1400,760]];
 let CFG=null,INFO=null;
 const base=()=>`http://localhost:${INFO?INFO.port:location.port}`;
 function ovUrl(id){const p=new URLSearchParams();const th=$('oTheme').value,co=$('oColors').value;/* only add what differs from saved defaults */return `${base()}/overlay/${id}`}

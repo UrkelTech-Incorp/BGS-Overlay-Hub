@@ -13,7 +13,7 @@ SIZES = {'card': (640, 240), 'chrome': (760, 220), 'vinyl': (820, 340), 'spectru
          # Time Echo pack
          'echocard': (960, 340), 'echowave': (1280, 420), 'echoburst': (1000, 720), 'echovinyl': (1560, 560),
          # Time Echo II
-         'echostage': (1280, 720), 'echocity': (1600, 900), 'echosunset': (1600, 900), 'echoholo': (1200, 760), 'echoline': (1280, 760), 'echolight': (1400, 760)}
+         'echostage': (1280, 720), 'echocity': (1600, 900), 'echosunset': (1600, 900), 'echoholo': (1200, 760), 'echoline': (1280, 760), 'echolight': (1400, 760), 'divinocat': (1400, 760)}
 DEPTH_GL = {'fiber', 'ember', 'cloud', 'hologram', 'shadow', 'city', 'orbit', 'metal', 'aurora', 'shards'}
 THEMES = {'pulse': 'aurasonic'}
 def post(path, body):
