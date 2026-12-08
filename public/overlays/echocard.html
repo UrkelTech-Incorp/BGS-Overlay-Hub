@@ -14,6 +14,7 @@
 .tt-b{color:#7846D8;-webkit-text-stroke:.6px rgba(255,255,255,.28);text-shadow:0 0 20px rgba(120,70,216,.95),0 0 40px rgba(180,62,173,.45)}
 .artist{font:600 27px/1.25 Rajdhani,Inter;color:rgba(229,228,226,.88);letter-spacing:.04em}
 .time{display:flex;justify-content:space-between;font:600 16px/1 Rajdhani,Inter;letter-spacing:.08em;color:rgba(201,241,255,.75)}
+.title .mq-in{display:inline-block}
 .te-portrait .title{font-size:76px}.te-portrait .artist{font-size:30px}.te-portrait .txt{text-align:center}
 .grp.t-out .tile{animation:tout .3s forwards}.grp.t-out .txt,.grp.t-out .time{opacity:0;transition:opacity .3s}
 .grp.t-in .tile{animation:tin .9s var(--ease)}.grp.t-in .txt{animation:txin .8s .1s var(--ease) backwards}
@@ -161,7 +162,7 @@ TE.frame((dt, now) => {
 });
 BGS.bindProgress({ cur: $('cur'), dur: $('dur') });
 BGS.on('track', (t, p, { first }) => { if (!t) return;
-  BGS.swap($('grp'), () => { TE.twoTone($('title'), t.title); BGS.marquee($('artist'), t.artist || ''); $('badge').textContent = BGS.sourceLabel(t); }, { first, inMs: 900 });
+  BGS.swap($('grp'), () => { TE.fitTitle($('title'), t.title, { twoTone: true, lines: 2, min: 0.5 }); TE.fitTitle($('artist'), t.artist || '', { lines: 1, min: 0.7 }); $('badge').textContent = BGS.sourceLabel(t); }, { first, inMs: 900 });
   if (!first) cornerBurst(1); });
 BGS.bindArt($('tile'));
 BGS.start();

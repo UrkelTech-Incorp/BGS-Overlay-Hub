@@ -5,7 +5,7 @@
 #cvG{z-index:1}#cvW{z-index:2}.grp{position:absolute;inset:0;z-index:3}
 .bar{height:42px;border-radius:5px;background:linear-gradient(180deg,rgba(16,25,35,.94),rgba(10,16,24,.96));box-shadow:inset 0 1px 0 rgba(53,200,255,.22),0 0 0 1px rgba(8,127,203,.35),0 8px 24px rgba(0,0,0,.45);overflow:hidden}
 .icon{position:absolute;left:7px;top:6px;width:30px;height:30px;border-radius:4px;overflow:hidden;box-shadow:0 0 0 1px rgba(53,200,255,.75),0 0 10px rgba(53,200,255,.6)}
-.win{position:absolute;left:48px;right:12px;top:0;bottom:0;overflow:hidden;-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 26px,#000 calc(100% - 26px),transparent);mask-image:linear-gradient(90deg,transparent 0,#000 26px,#000 calc(100% - 26px),transparent)}
+.win{position:absolute;left:48px;right:12px;top:0;bottom:0;overflow:hidden;-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 8px,#000 calc(100% - 26px),transparent);mask-image:linear-gradient(90deg,transparent 0,#000 8px,#000 calc(100% - 26px),transparent)}
 .track{position:absolute;left:0;top:0;height:100%;white-space:nowrap;display:flex;align-items:center;will-change:transform}
 .track span{font:600 24px/1 Rajdhani,Inter;letter-spacing:.12em;text-transform:uppercase;color:#C9F1FF;text-shadow:0 0 10px rgba(53,200,255,.75);padding-right:64px}
 .track span b{font-weight:600;color:#35C8FF}.track span i{font-style:normal;color:#7846D8;text-shadow:0 0 10px rgba(120,70,216,.9);padding:0 .5em}
@@ -78,6 +78,9 @@ const pts = []; for (let j = 0; j <= M; j++) pts.push(D.registerElement('peak' +
 const hx = new Float32Array(M + 1), hy = new Float32Array(M + 1), hv = new Float32Array(M + 1), jit = new Float32Array(M + 1);
 const parts = TE.sparks(260);
 let scrollX = 0, scrollV = 0, trackW = 0, spawnAcc = 0;
+// deliberate marquee: after every new song the ticker starts with the ARTIST at the left edge and holds there
+// for TICKER_HOLD_MS (while playing) before it glides off and loops seamlessly
+const TICKER_HOLD_MS = 4000; let holdLeft = 0;
 function spawnAt(j, burst) {
   const side = Math.random() < 0.5 ? -1 : 1, x = L.cx + side * (hx[j] - L.cx), p = D.phase(pts[j]);
   const col = p.a > 0.06 ? [p.r * 255, p.g * 255, p.b * 255] : (Math.random() < 0.4 ? C.ice : C.cyan);
@@ -134,13 +137,14 @@ TE.frame((dt, now) => {
   parts.step(wx, dt, Math.max(0.15, mo), false);
   // marquee: constant-speed scroll, eases to a stop when paused
   const target = (pr.playing ? 78 * B.scroll : 0) * TE.speed * (TE.REDUCED ? 0.6 : 1);
-  scrollV += (target - scrollV) * Math.min(1, dt / 400);
+  if (holdLeft > 0 && pr.playing) { holdLeft -= dt; scrollV += (0 - scrollV) * Math.min(1, dt / 300); }
+  else scrollV += (target - scrollV) * Math.min(1, dt / 900);
   if (trackW > 0) { scrollX = (scrollX + scrollV * dt / 1000) % trackW; $('trk').style.transform = `translate3d(${(-scrollX).toFixed(2)}px,0,0)`; }
 });
 const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
 function setText(t) {
   const html = t.artist ? `<b>${esc(t.artist)}</b><i>—</i>${esc(t.title)}` : esc(t.title);
-  const trk = $('trk'); scrollX = 0;
+  const trk = $('trk'); scrollX = 0; scrollV = 0; holdLeft = TICKER_HOLD_MS;
   // one copy is trackW wide; enough copies to always fill the window while it scrolls seamlessly
   const measure = () => { trk.innerHTML = `<span>${html}</span>`; trackW = trk.firstChild.offsetWidth || 1; const win = trk.parentNode.clientWidth || 1200; trk.innerHTML = `<span>${html}</span>`.repeat(Math.ceil(win / trackW) + 1); };
   measure(); requestAnimationFrame(measure); document.fonts && document.fonts.ready.then(measure);

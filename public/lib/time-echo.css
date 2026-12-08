@@ -15,3 +15,12 @@ body:not(.is-playing) .te-idle{opacity:.9}
 /* branded placeholder shown by BGS.bindArt when a track has no cover */
 .bgs-art>.art-ph{display:none}
 .bgs-art.no-art{background:#101923}
+/* fitted titles (TE.fitTitle, v1.4.1): shrink to fit -> wrap onto 2 lines -> marquee that starts at the beginning */
+.ft-in{display:inline-block;max-width:none;vertical-align:top;will-change:transform}
+.ft-line{display:block;width:max-content;white-space:nowrap}
+.ft-line:last-child{padding-right:var(--ft-track,0px)}
+
+.mq-box.ft-mq{-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 14px,#000 calc(100% - 14px),transparent 100%);mask-image:linear-gradient(90deg,transparent 0,#000 14px,#000 calc(100% - 14px),transparent 100%)}
+/* marquee: always start at the left edge (centred boxes would otherwise clip both sides) */
+.mq-box.ft-mq{text-align:left}
+

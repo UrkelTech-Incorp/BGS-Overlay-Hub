@@ -21,7 +21,7 @@
 @keyframes sout{to{transform:translateX(38%);opacity:0}}@keyframes sin{from{transform:translateX(42%);opacity:0}}@keyframes txin{from{opacity:0;transform:translateY(14px)}}
 </style></head><body>
 <div id="dimdbg"></div>
-<div id="stage" data-w="1340" data-h="560"><div class="root paused-dim">
+<div id="stage" data-w="1560" data-h="560"><div class="root paused-dim">
  <canvas id="cvBk" class="te-cv"></canvas><canvas id="cvRec" class="te-cv"></canvas>
  <div id="grp" class="grp" style="position:absolute;inset:0">
   <div class="label te-abs" id="label"><img alt=""></div>
@@ -63,7 +63,7 @@ const place = (el, x, y, w, h) => { el.style.left = x + 'px'; el.style.top = y +
 function onLayout(W, H, portrait) {
   L = portrait
     ? { cx: 392, cy: 606, R: 252, sleeve: { x: 22, y: 58, s: 380 }, inner: { x: 58, y: 92, s: 372 }, pivot: [664, 318], arm: 268, txt: { x: 50, y: 900, w: W - 100 } }
-    : { cx: 712, cy: 282, R: 230, sleeve: { x: 46, y: 70, s: 420 }, inner: { x: 104, y: 82, s: 402 }, pivot: [1018, 72], arm: 302, txt: { x: 990, y: 296, w: W - 990 - 28 } };
+    : { cx: 712, cy: 282, R: 230, sleeve: { x: 46, y: 70, s: 420 }, inner: { x: 104, y: 82, s: 402 }, pivot: [1018, 72], arm: 302, txt: { x: 984, y: 282, w: W - 984 - 26 } };
   L.RL = L.R * 0.36;
   place($('sleeve'), L.sleeve.x, L.sleeve.y, L.sleeve.s, L.sleeve.s); place($('inner'), L.inner.x, L.inner.y, L.inner.s, L.inner.s);
   place($('label'), L.cx - L.RL, L.cy - L.RL, L.RL * 2, L.RL * 2); place($('txt'), L.txt.x, L.txt.y, L.txt.w);
@@ -80,7 +80,7 @@ function onLayout(W, H, portrait) {
   for (const a0 of [-0.95, 2.19]) { const sg = b.createRadialGradient(0, 0, L.RL, 0, 0, L.R); sg.addColorStop(0, 'rgba(201,241,255,0)'); sg.addColorStop(0.6, 'rgba(201,241,255,.07)'); sg.addColorStop(1, 'rgba(201,241,255,.02)'); b.beginPath(); b.moveTo(0, 0); b.arc(0, 0, L.R - 2, a0 - 0.32, a0 + 0.32); b.closePath(); b.fillStyle = sg; b.fill(); }
   dust = []; for (let i = 0; i < 110; i++) dust.push({ r: L.RL + 14 + TE.hash(i) * (L.R - L.RL - 22), a: TE.hash(i + 50) * TAU, s: 1.6 + TE.hash(i + 99) * 3.6, ph: TE.hash(i + 150) * TAU, c: i % 5 === 0 ? C.magenta : i % 3 === 0 ? C.cyan : C.ice });
 }
-const D = TE.setup({ land: [1340, 560], port: [720, 1100], canvases: ['cvBk', 'cvRec', 'cvTop'], onLayout, behavior: VINYL_BEHAVIOR, flags: DIM_FLAGS,
+const D = TE.setup({ land: [1560, 560], port: [720, 1100], canvases: ['cvBk', 'cvRec', 'cvTop'], onLayout, behavior: VINYL_BEHAVIOR, flags: DIM_FLAGS,
   engine: () => ({ center: [L.cx, L.cy], kickRadius: 300, kickStrength: 160, maxElements: 16, ghostSpacingMs: 55, echoMs: 1000, phaseSpeedRef: 700 }) });
 // engine elements: one per rim-arc head (4D ghost arcs + 6D speed glow) and one for the bass (groove ripples from history)
 const hArc = ARCS.map((a, i) => D.registerElement('arc' + i, { mode: 'trail+phase', params: { phase: 'value', speedRef: 300, kick: false } }));
@@ -165,7 +165,7 @@ TE.frame((dt, now) => {
   smoke = smoke.filter((s) => s.t > 0); tp.globalAlpha = 1; tp.globalCompositeOperation = 'source-over';
 });
 BGS.bindProgress({ cur: $('cur'), dur: $('dur'), scale: $('fill') });
-BGS.on('track', (t, p, { first }) => { if (!t) return; BGS.swap($('grp'), () => { TE.twoTone($('title'), t.title); BGS.marquee($('artist'), t.artist || ''); $('badge').textContent = BGS.sourceLabel(t); }, { first, inMs: 1000 }); });
+BGS.on('track', (t, p, { first }) => { if (!t) return; BGS.swap($('grp'), () => { TE.fitTitle($('title'), t.title, { twoTone: true, lines: 2, min: 0.5 }); TE.fitTitle($('artist'), t.artist || '', { lines: 1, min: 0.7 }); $('badge').textContent = BGS.sourceLabel(t); }, { first, inMs: 1000 }); });
 BGS.bindArt($('sleeve')); BGS.bindArt($('label'));
 BGS.start();
 </script></body></html>

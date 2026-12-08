@@ -208,3 +208,7 @@ The `fft` array has the same shape as the phone's (128 values 0..255, low to hig
 | 32 Echo Vinyl | 4 (3 rim-arc heads, 1 bass) | ghost arcs behind each rim arc; groove rings replay the bass from `history(h, 0..360 ms)` so kicks ripple outward | arc heads glow as the arcs stretch / shrink with the bass |
 
 Each page has its own 7-row behaviour table (`CARD_BEHAVIOR`, `WAVE_BEHAVIOR`, `BURST_BEHAVIOR`, `VINYL_BEHAVIOR`) and stays near-still on `idle` (all motion is multiplied by `D.getMotion()`; the vinyl spins down and the ticker stops scrolling when paused).
+
+### Title fitting (v1.4.1)
+
+`TimeEcho.fitTitle(box, text, {twoTone, lines, min, minTrack})` in `public/lib/time-echo.js` replaces `BGS.marquee` for the card, burst and vinyl titles and artists: 1) one line at the design size, 2) shrink down to `min` × design size, 3) wrap onto up to `lines` balanced lines (every split rendered and measured in the DOM; natural breaks before "(" or after "," preferred), shrinking down to `min`, 4) only then a marquee at the minimum size that starts at the beginning, holds 3.5 s, glides to the end at 55 px/s, holds 2 s, fades out and restarts at the beginning. It re-fits on layout changes (16:9 / 9:16) and when fonts load. `TimeEcho.fitInfo()` reports the mode of each box.

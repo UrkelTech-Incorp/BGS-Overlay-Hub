@@ -107,7 +107,7 @@ Based on the "Time Echo" concept art and built on the dimension engine: every on
 | 29 | Time Echo Card | Dark glass card with a cyan-to-violet neon edge and corner spark bursts; the cover tile leaves stacked echo frames, two-tone title, pill progress bar with a sparking white playhead, waveform ticks around the edge, bokeh behind | `/overlay/echocard` | 960 × 340 | 600 × 880 |
 | 30 | Echo Waveform Ticker | Spiky cyan spectrum over a blue-violet mirrored reflection with trailing echo outlines; `ARTIST — TITLE` scrolls through a thin bar with the cover icon, particles rise from the peaks | `/overlay/echowave` | 1280 × 420 | 720 × 960 |
 | 31 | Echo Radial Burst | Starfield lens: the cover in a dark eye with cyan rings, a dense ring of white / pink / violet / cyan FFT spikes, echo rings, a blue light streak; spaced title below | `/overlay/echoburst` | 1000 × 720 | 720 × 1000 |
-| 32 | Echo Vinyl | The sleeve slides out to the left (live cover, dark inner sleeve), the record spins at 33⅓ while playing and stops on pause, rim arcs leave echo trails, grooves ripple with the bass, chrome tonearm with a wisp of smoke | `/overlay/echovinyl` | 1340 × 560 | 720 × 1100 |
+| 32 | Echo Vinyl | The sleeve slides out to the left (live cover, dark inner sleeve), the record spins at 33⅓ while playing and stops on pause, rim arcs leave echo trails, grooves ripple with the bass, chrome tonearm with a wisp of smoke | `/overlay/echovinyl` | 1560 × 560 | 720 × 1100 |
 
 Options for these four:
 - `layout=portrait` (9:16) or `layout=landscape` (16:9). Default `auto` picks portrait when the browser source is taller than wide, so a 1080 × 1920 source just works.
@@ -115,6 +115,8 @@ Options for these four:
 - `panel=0` (Waveform Ticker and Radial Burst) removes the dark backdrop behind the spectrum / starfield.
 - `rpm=45` (Vinyl) spins faster, `warm=1` (Vinyl) brings back a subtle orange rim arc (by default it is #B43EAD to keep the brand colours).
 - `dpr=1` draws lighter on the GPU (default follows the source size, capped at 2), plus the usual `scale`, `pos`, `speed`, `pause`, `badge` and `motion=reduced`.
+
+**Titles (v1.4.1):** the card, burst and vinyl fit the title instead of scrolling it: one line at the design size, else a smaller size (down to a readable minimum), else two balanced lines (shrunk if needed). Only a genuinely long title uses a marquee, and that marquee starts at the beginning of the title, holds there for 3.5 s, glides to the end, holds 2 s and fades back to the start (it never scrolls backwards). The vinyl's landscape text column is wider now (the stage is 1560 × 560), so normal titles fit on one line. The waveform ticker is still a deliberate looping marquee: after every new song it starts with the artist at the left edge and holds for 4 s before it glides off.
 
 Previews: `previews/time-echo/contact-sheet.png` and `previews/time-echo/<style>-<groove|drop|paused|portrait>.png`, frame times in `previews/time-echo/frame-times.json` (`python3 tools/shoot_time_echo.py` rebuilds them).
 

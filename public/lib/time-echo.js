@@ -93,16 +93,145 @@
     });
   };
 
-  /** Two-tone title (first half of the words cyan, second half violet, like the "TIME ECHO" art) in a marquee box. */
-  TE.twoTone = function (box, text) {
-    BGS.marquee(box, text);
-    const inner = box.firstElementChild; const words = String(text).split(/\s+/).filter(Boolean);
-    let a, b;
-    if (words.length >= 2) { const h = Math.ceil(words.length / 2); a = words.slice(0, h).join(' '); b = ' ' + words.slice(h).join(' '); }
-    else { const w = words[0] || ''; const h = Math.ceil(w.length / 2); a = w.slice(0, h); b = w.slice(h); }
-    inner.textContent = ''; const s1 = document.createElement('span'); s1.className = 'tt-a'; s1.textContent = a;
-    const s2 = document.createElement('span'); s2.className = 'tt-b'; s2.textContent = b; inner.append(s1, s2);
+  /* ======================= title fitting (v1.4.1) =======================
+     TE.fitTitle(box, text, { twoTone, lines, min, minTrack })
+       1. one line at the design size if it fits
+       2. else shrink the font (down to min, fraction of the design size) until one line fits
+       3. else wrap onto up to `lines` balanced lines, shrinking from the design size down to min
+       4. else (genuinely long) a marquee at the minimum size: starts at the BEGINNING of the title,
+          holds there MQ_START_MS, glides to the end, holds MQ_END_MS, glides back, ...
+     Re-fits on layout changes (16:9 <-> 9:16) and when the fonts finish loading. */
+  const MQ_START_MS = 3500, MQ_END_MS = 2000, MQ_SPEED = 55; // px per second
+  const fitBoxes = new Map();
+  const px = (v) => parseFloat(v) || 0;
+  const words = (t) => String(t == null ? '' : t).replace(/\s+/g, ' ').trim().split(' ').filter(Boolean);
+  /** balanced split of words into k lines (minimises the longest line), returns arrays of words */
+  const mctx = document.createElement('canvas').getContext('2d');
+  function measurer(box, rec) {
+    const cs = getComputedStyle(box); mctx.font = `${cs.fontStyle} ${cs.fontWeight} ${rec.base}px ${cs.fontFamily}`;
+    try { mctx.letterSpacing = (rec.track * rec.base) + 'px'; } catch (e) {}
+    return (l) => mctx.measureText(l.join(' ')).width;
+  }
+  function allSplits(ws, k) {
+    const out = [];
+    const rec = (start, left, acc) => { if (left === 1) { out.push(acc.concat([ws.slice(start)])); return; } for (let i = start + 1; i <= ws.length - left + 1; i++) rec(i, left - 1, acc.concat([ws.slice(start, i)])); };
+    if (k <= 1 || ws.length <= 1) return [[ws]];
+    rec(0, k, []); return out;
+  }
+  const badBreaks = (lines) => { let n = 0; for (let i = 1; i < lines.length; i++) { const first = lines[i][0] || '', prev = lines[i - 1][lines[i - 1].length - 1] || ''; if (/^[\(\[\-–—]/.test(first) || /[,:;]$/.test(prev)) continue; n++; } return n; };
+  function splitLines(ws, k, width, keep) {
+    // keep(line): a break right before '(' / '[' / '-' or right after ',' is natural; anything else is penalised
+    const bad = (lines) => { let n = 0; for (let i = 1; i < lines.length; i++) { const first = lines[i][0] || '', prev = lines[i - 1][lines[i - 1].length - 1] || ''; if (/^[\(\[\-–—]/.test(first) || /[,:;]$/.test(prev)) continue; n++; } return n; };
+    if (k <= 1 || ws.length <= 1) return [ws];
+    let best = null;
+    const rec = (start, left, acc) => {
+      if (left === 1) { const ls = acc.concat([ws.slice(start)]); const m = Math.max(...ls.map((l) => width(l))) * (1 + (keep ? 0.06 * bad(ls) : 0)); if (!best || m < best.m - 0.01) best = { m, ls }; return; }
+      for (let i = start + 1; i <= ws.length - left + 1; i++) rec(i, left - 1, acc.concat([ws.slice(start, i)]));
+    };
+    rec(0, k, []); return best.ls;
+  }
+  TE.fitTitle = function (box, text, o = {}) {
+    if (typeof box === 'string') box = document.getElementById(box);
+    if (!box) return null;
+    let rec = fitBoxes.get(box);
+    if (!rec) { const cs = getComputedStyle(box); rec = { base: px(cs.fontSize), track: cs.letterSpacing === 'normal' ? 0 : px(cs.letterSpacing) / px(cs.fontSize), lh: cs.lineHeight }; fitBoxes.set(box, rec);
+      // a padding-left equal to the letter-spacing (burst) is the design's centring compensation: keep it in proportion
+      const pl = px(cs.paddingLeft); if (rec.track && Math.abs(pl - rec.track * rec.base) < 0.6) rec.padL = pl; }
+    rec.text = text; rec.o = o;
+    apply(box, rec);
+    if (!rec.ro && window.ResizeObserver) { rec.ro = new ResizeObserver(() => { if (rec.w !== box.clientWidth) apply(box, rec); }); rec.ro.observe(box); }
+    if (!rec.fonts && document.fonts && document.fonts.ready) { rec.fonts = true; document.fonts.ready.then(() => apply(box, rec)); }
+    return rec;
   };
+  function readBase(box, rec) { // design size / letter-spacing of the current layout (16:9 and 9:16 can differ)
+    const fs = box.style.fontSize, ls = box.style.letterSpacing; box.style.fontSize = ''; box.style.letterSpacing = '';
+    const cs = getComputedStyle(box); rec.base = px(cs.fontSize); rec.track = cs.letterSpacing === 'normal' ? 0 : px(cs.letterSpacing) / px(cs.fontSize);
+    box.style.fontSize = fs; box.style.letterSpacing = ls;
+  }
+  function apply(box, rec) {
+    readBase(box, rec);
+    const o = rec.o || {}, ws = words(rec.text), maxLines = Math.max(1, o.lines || 1), min = o.min || 0.6;
+    const minTrack = o.minTrack != null ? o.minTrack : rec.track;
+    rec.w = box.clientWidth;
+    let inner = box.firstElementChild && box.firstElementChild.classList.contains('ft-in') ? box.firstElementChild : null;
+    if (!inner) { inner = document.createElement('span'); inner.className = 'ft-in'; box.textContent = ''; box.appendChild(inner); }
+    if (inner._anim) { inner._anim.cancel(); inner._anim = null; }
+    inner.style.transform = ''; box.classList.remove('ft-mq');
+    box.classList.toggle('ft-tt', !!o.twoTone);
+    // two-tone split: by words (first half cyan, rest violet) like the "TIME ECHO" art; a single word splits in half
+    const one = ws.length === 1, cut = one ? Math.ceil(ws[0].length / 2) : Math.ceil(ws.length / 2); // two-tone split between words (mid-word only for a one-word title)
+    const wStart = []; { let c = 0; for (const w of ws) { wStart.push(c); c += w.length + 1; } }
+    const render = (lines, size, track) => {
+      box.style.fontSize = size.toFixed(2) + 'px'; box.style.letterSpacing = (track * size).toFixed(3) + 'px';
+      // keep the optical centring of spaced caps (the design's padding-left = letter-spacing) proportional when the spacing tightens
+      if (rec.padL != null) box.style.paddingLeft = (rec.padL * (rec.track ? track / rec.track : 1)).toFixed(2) + 'px';
+      inner.textContent = ''; let gi = 0;
+      lines.forEach((lw, li) => {
+        const line = document.createElement('span'); line.className = 'ft-line';
+        const a = [], b = [];
+        for (const w of lw) {
+          if (o.twoTone && one) { const st = wStart[gi], en = st + w.length; if (en <= cut) a.push(w); else if (st >= cut) b.push(w); else { a.push(w.slice(0, cut - st)); b.push(w.slice(cut - st)); } }
+          else (o.twoTone && gi >= cut ? b : a).push(w);
+          gi++;
+        }
+        const sep = one ? '' : ' ';
+        if (a.length) { const s = document.createElement('span'); s.className = o.twoTone ? 'tt-a' : 'ft-t'; s.textContent = a.join(sep); line.appendChild(s); }
+        if (b.length && b.join('')) { const s = document.createElement('span'); s.className = 'tt-b'; s.textContent = (a.length ? sep : '') + b.join(sep); line.appendChild(s); }
+        inner.appendChild(line);
+      });
+      // letter-spacing is added after the last glyph too; measure the widest line without it
+      let widest = 0; for (const l of inner.children) widest = Math.max(widest, l.scrollWidth);
+      return widest;
+    };
+    const bcs = getComputedStyle(box), avail = box.clientWidth - px(bcs.paddingLeft) - px(bcs.paddingRight) - 2, lhPx = () => { const v = getComputedStyle(box).lineHeight; return v === 'normal' ? rec.base * 1.2 : px(v); };
+    rec.mode = 'fit'; rec.lines = 1;
+    // 1 + 2: one line (design size, then shrunk down to min)
+    {
+      const lines = [ws];
+      const w = render(lines, rec.base, rec.track);
+      if (w <= avail) return done(rec, box, 'one-line', rec.base, 1);
+      const sFit = rec.base * Math.max(0.2, (avail / w) * 0.995);
+      if (sFit >= rec.base * min) { render(lines, sFit, rec.track); return done(rec, box, 'one-line-shrunk', sFit, 1); }
+    }
+    // 3: wrap onto 2..maxLines lines, preferring fewer lines and larger type. Every candidate split is
+    // rendered and measured in the DOM (so the real font, letter-spacing and glow padding are counted).
+    for (let k = 2; k <= Math.min(maxLines, ws.length); k++) {
+      let lines = null, bestScore = Infinity;
+      for (const cand of allSplits(ws, k)) {
+        const w = render(cand, rec.base, rec.track), score = w * (1 + 0.06 * badBreaks(cand));
+        if (score < bestScore - 0.01) { bestScore = score; lines = cand; }
+      }
+      const w = render(lines, rec.base, rec.track);
+      if (w <= avail) return done(rec, box, 'wrapped', rec.base, k);
+      for (const tr of [rec.track, minTrack]) {
+        let size = rec.base, w2 = render(lines, size, tr);
+        for (let it = 0; it < 4 && w2 > avail; it++) { size = Math.max(rec.base * min, size * (avail / w2) * 0.995); w2 = render(lines, size, tr); }
+        if (w2 <= avail + 0.5) return done(rec, box, tr < rec.track ? 'wrapped-shrunk-tight' : 'wrapped-shrunk', size, k);
+      }
+    }
+    // 4: genuinely long -> marquee (minimum size), up to maxLines lines, starting at the beginning
+    const k = Math.min(maxLines, ws.length); let lines = null, bs = Infinity;
+    for (const cand of allSplits(ws, k)) { const w = render(cand, rec.base * min, minTrack), score = w * (1 + 0.06 * badBreaks(cand)); if (score < bs - 0.01) { bs = score; lines = cand; } }
+    const size = rec.base * min; const w = render(lines, size, minTrack);
+    rec.mode = 'marquee'; rec.lines = k; rec.size = size;
+    box.classList.add('ft-mq'); box.style.setProperty('--ft-pad', '0px');
+    // one-way loop: hold at the beginning -> glide to the end -> short hold -> fade out -> jump back to the
+    // beginning while invisible -> fade in -> hold ... so the title is never seen scrolling backwards
+    const over = Math.max(0, w - avail) + 10, glide = over / MQ_SPEED * 1000 / TE.speed;
+    const S = MQ_START_MS / TE.speed, E = MQ_END_MS / TE.speed, F = 300, total = S + glide + E + 2 * F;
+    const at = (ms) => +(ms / TE.speed / total).toFixed(4);
+    inner._anim = inner.animate([
+      { transform: 'translateX(0)', opacity: 1, offset: 0 }, { transform: 'translateX(0)', opacity: 1, offset: at(S) },
+      { transform: `translateX(${-over}px)`, opacity: 1, offset: at(S + glide) }, { transform: `translateX(${-over}px)`, opacity: 1, offset: at(S + glide + E) },
+      { transform: `translateX(${-over}px)`, opacity: 0, offset: at(S + glide + E + F) }, { transform: 'translateX(0)', opacity: 0, offset: at(S + glide + E + F + 1) },
+      { transform: 'translateX(0)', opacity: 1, offset: 1 },
+    ], { duration: total, iterations: Infinity, easing: 'ease-in-out' });
+    rec.mq = { over, startHoldMs: MQ_START_MS, glideMs: glide };
+  }
+  function done(rec, box, mode, size, lines) { rec.mode = mode; rec.size = size; rec.lines = lines; rec.mq = null; box.classList.remove('ft-mq'); box.style.setProperty('--ft-pad', '0px'); }
+  /** For tests / previews: how each fitted box ended up. */
+  TE.fitInfo = () => [...fitBoxes].map(([box, r]) => ({ id: box.id, text: r.text, mode: r.mode, lines: r.lines, size: +(r.size || 0).toFixed(1), base: r.base, mq: r.mq || null }));
+  TE.refitAll = () => fitBoxes.forEach((r, box) => apply(box, r));
 
   /** Pool of additive sparks / particles. spawn(x,y,vx,vy,life,size,rgb); step(cx, dt, motion) */
   TE.sparks = function (max) {

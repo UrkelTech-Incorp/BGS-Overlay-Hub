@@ -8,7 +8,7 @@ from playwright.sync_api import sync_playwright
 from PIL import Image, ImageDraw, ImageFont
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); PORT = 7797; OUT = f'{ROOT}/previews/time-echo'; os.makedirs(OUT, exist_ok=True)
 STYLES = [('echocard', 'Time Echo Card', 29, (960, 340), (600, 880), 0), ('echowave', 'Echo Waveform Ticker', 30, (1280, 420), (720, 960), 1),
-          ('echoburst', 'Echo Radial Burst', 31, (1000, 720), (720, 1000), 2), ('echovinyl', 'Echo Vinyl', 32, (1340, 560), (720, 1100), 3)]
+          ('echoburst', 'Echo Radial Burst', 31, (1000, 720), (720, 1000), 2), ('echovinyl', 'Echo Vinyl', 32, (1560, 560), (720, 1100), 3)]
 # shot, query, feed plan (None = no audio), playing, seconds before the shot, portrait?
 SHOTS = [('groove', '', 'groove:60', True, 7, False), ('drop', '', 'groove:8,build:8,drop:30', True, 17.6, False),
          ('paused', '', None, False, 4, False), ('portrait', '&layout=portrait', 'groove:60', True, 7, True)]
