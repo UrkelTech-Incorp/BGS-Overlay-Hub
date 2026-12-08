@@ -1,0 +1,122 @@
+// Time Echo II (overlays 33-38): registered after 32 Echo Vinyl, listed, documented, wired to the shared runtime +
+// dimension engine + title fitter, idle label, local assets only; the dancers (35-38) dance to the FFT.
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { createHub, OVERLAYS } = require('../src/hub');
+const ROOT = path.join(__dirname, '..');
+const PACK = ['echostage', 'echocity', 'echosunset', 'echoholo', 'echoline', 'echolight'];
+const DANCERS = ['echosunset', 'echoholo', 'echoline', 'echolight'];
+const BRAND = ['#101923', '#087FCB', '#35C8FF', '#7846D8', '#B43EAD'];
+const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8');
+
+test('the 6 Time Echo II styles are gallery 33-38, listed in settings / README / gallery tools; the first 32 are unchanged', () => {
+  assert.deepEqual(OVERLAYS.slice(32, 38), PACK);
+  assert.deepEqual(OVERLAYS.slice(28, 32), ['echocard', 'echowave', 'echoburst', 'echovinyl']);
+  assert.equal(OVERLAYS.length, 38);
+  const settings = read('public/settings.html'), readme = read('README.md'), shots = read('tools/post_shots.py');
+  for (const d of PACK) {
+    assert.match(settings, new RegExp(`\\['${d}',`), 'settings ' + d);
+    assert.match(readme, new RegExp(`/overlay/${d}\\b`), 'readme ' + d);
+    assert.match(shots, new RegExp(`\\('${d}',`), 'gallery ' + d);
+  }
+  assert.ok(fs.existsSync(path.join(ROOT, 'public/overlays/hologram.html')), '20 Hologram Dancer still there');
+});
+
+test('Time Echo II pages: hub.js + engine + time-echo.js, flags, layouts, live art, fitted titles, idle label, brand hex + fonts', () => {
+  for (const d of PACK) {
+    const html = read(`public/overlays/${d}.html`);
+    for (const lib of ['/lib/hub.js', '/lib/bgs-dimension-engine.js', '/lib/time-echo.js', '/lib/time-echo.css', '/lib/echo-scenes.css']) assert.ok(html.includes(lib), `${d} loads ${lib}`);
+    assert.match(html, /const DIM_FLAGS = \{ enable4D: true, enable5D: true, enable6D: true \};/, d + ' DIM_FLAGS');
+    assert.match(html, /TE\.setup\(\{ land: \[\d+, \d+\], port: \[\d+, \d+\]/, d + ' 16:9 + 9:16 layouts');
+    assert.match(html, /BGS\.bindArt\(/, d + ' live cover');
+    assert.match(html, /TE\.fitTitle\(\$\('title'\)/, d + ' title fitted'); assert.match(html, /TE\.fitTitle\(\$\('artist'\)/, d + ' artist fitted');
+    assert.doesNotMatch(html, /BGS\.marquee\(/, d + ' no legacy marquee');
+    assert.match(html, /BGS\.bindProgress\(/, d + ' progress');
+    assert.match(html, /D\.ghosts\(/, d + ' 4D'); assert.match(html, /D\.phase\(/, d + ' 6D');
+    for (const st of ['intro', 'groove', 'build', 'drop', 'breakdown', 'outro', 'idle']) assert.match(html, new RegExp(`\\b${st}:\\s+\\{`), `${d} behaviour row ${st}`);
+    assert.match(html, /NO MUSIC PLAYING/, d + ' idle label');
+    assert.doesNotMatch(html, /(src|href)=["']https?:/i, d + ' no remote assets');
+    const sat = (h) => { const [r, g, b] = [1, 3, 5].map((i) => parseInt(h.substr(i, 2), 16) / 255); const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2; return { s: mx === mn ? 0 : (mx - mn) / (1 - Math.abs(2 * l - 1)), l }; };
+    for (const h of html.match(/#[0-9a-fA-F]{6}\b/g) || []) { const { s, l } = sat(h); if (s > 0.35 && l > 0.15 && l < 0.85) assert.ok(BRAND.includes(h.toUpperCase()), `${d}: off-brand colour ${h}`); }
+    const fonts = [...html.matchAll(/font:[^;"]*?\d+px(?:\/[\d.]+)?\s+'?([A-Za-z ]+?)'?[,;}]/g)].map((m) => m[1].trim());
+    for (const f of fonts) assert.ok(['Rajdhani', 'Orbitron', 'Bebas Neue', 'Inter'].includes(f), `${d}: font ${f}`);
+  }
+  // warm glow is only used by the four warm concepts, never by the cyan ones
+  for (const d of ['echostage', 'echoholo']) assert.doesNotMatch(read(`public/overlays/${d}.html`), /\[255, 1[0-9]{2}, [0-9]{1,2}\]/, d + ' stays cyan / violet');
+  for (const d of ['echocity', 'echosunset']) assert.match(read(`public/overlays/${d}.html`), /BGS\.flag\('panel', true\)/, d + ' ?panel=0 transparent option');
+});
+
+test('dancer styles use the shared FFT dance driver and draw echoes from real past poses', () => {
+  for (const d of DANCERS) {
+    const html = read(`public/overlays/${d}.html`);
+    assert.ok(html.includes('/lib/echo-dance.js'), d + ' loads echo-dance.js');
+    assert.match(html, /ED\.dancer\(/, d + ' creates dancers'); assert.match(html, /ED\.audio\(D, BGS\)/, d + ' reads the FFT through the engine');
+    assert.match(html, /\.update\(dt, a, sp\)/, d + ' updates dancers with the audio'); assert.match(html, /\.kick\(s\)/, d + ' kicks drive hops / turns');
+    assert.match(html, /\.ghostAt\(/, d + ' echoes replay past poses');
+  }
+});
+
+function loadDance() {
+  const win = {}; const fn = new Function('window', 'performance', 'fetch', read('public/lib/echo-dance.js'));
+  fn(win, { now: () => 0 }, () => Promise.reject(new Error('no fetch')));
+  const ED = win.EchoDance, m = JSON.parse(read('public/mocap/clips.json'));
+  for (const c of Object.values(m.clips)) { c.dancers = c.dancers.map((a) => Float32Array.from(a)); c.n = Math.floor(c.dancers[0].length / 78); }
+  ED.M = m; return ED;
+}
+const AUD = (o) => Object.assign({ bass: 0, mid: 0, treble: 0, level: 0, pulse: 0, motion: 0, bpm: 120, beatPhase: 0, playing: true, spec: [] }, o);
+function run(ED, d, a, frames, t0 = 0, kickEvery = 0) {
+  let now = t0, travel = 0, prev = null, minHip = Infinity, maxHip = -Infinity;
+  for (let i = 0; i < frames; i++) {
+    now += 16; if (kickEvery && i % kickEvery === 0) d.kick(1);
+    d.update(16, a, 1, now); const p = Float32Array.from(d.pose2d(0, 0, 1));
+    if (prev) for (let k = 0; k < p.length; k++) travel += Math.abs(p[k] - prev[k]);
+    prev = p; minHip = Math.min(minHip, p[1]); maxHip = Math.max(maxHip, p[1]);
+  }
+  return { now, travel: travel / frames, bounce: maxHip - minHip };
+}
+
+test('EchoDance: loud music = the figure dances (pose keeps changing); silence = it settles to near-still', () => {
+  const ED = loadDance();
+  const d = ED.dancer({ clips: ['groove', 'bounce'] }); d.setSong('song');
+  const loud = run(ED, d, AUD({ bass: 0.7, mid: 0.6, treble: 0.4, level: 0.5, pulse: 0.5, motion: 1 }), 400);
+  assert.ok(d.drive > 0.6, 'drive up while music plays: ' + d.drive);
+  assert.ok(loud.travel > 20, 'joints move a lot per frame while dancing: ' + loud.travel);
+  run(ED, d, AUD({ playing: false }), 300, loud.now); // let it settle
+  const quiet = run(ED, d, AUD({ playing: false }), 120, loud.now + 300 * 16);
+  assert.ok(d.drive < 0.02, 'drive falls to ~0 when idle: ' + d.drive);
+  assert.ok(quiet.travel < 0.5, 'near-still when idle: ' + quiet.travel);
+  const f0 = d.frame; run(ED, d, AUD({ playing: false }), 60); assert.ok(Math.abs(d.frame - f0) < 0.05, 'the clip does not advance on a timer');
+});
+
+test('EchoDance: tempo sets speed, bass sets the bounce, kicks make hops, mids swing the arms, echo history replays poses', () => {
+  const ED = loadDance();
+  const base = { bass: 0.3, mid: 0.3, treble: 0.2, level: 0.45, pulse: 0.2, motion: 1 };
+  const slow = ED.dancer({ clips: ['groove'] }), fast = ED.dancer({ clips: ['groove'] }); slow.setSong('a'); fast.setSong('a');
+  run(ED, slow, AUD({ ...base, bpm: 90 }), 300); run(ED, fast, AUD({ ...base, bpm: 128 }), 300);
+  assert.ok(fast.frame > slow.frame * 1.2, `faster tempo plays the dance faster (${fast.frame.toFixed(1)} vs ${slow.frame.toFixed(1)})`);
+  const lo = ED.dancer({ clips: ['groove'], hop: 0 }), hi = ED.dancer({ clips: ['groove'], hop: 0 }); lo.setSong('b'); hi.setSong('b');
+  run(ED, lo, AUD({ ...base, bass: 0, pulse: 0 }), 200); run(ED, hi, AUD({ ...base, bass: 0.9, pulse: 0.9 }), 200);
+  const hipY = (d) => d.pose2d(0, 0, 1)[1];
+  assert.ok(hipY(hi) > hipY(lo) + 40, 'strong bass bends the knees (hips lower on screen)');
+  const hop = ED.dancer({ clips: ['groove'] }); hop.setSong('c'); const r0 = run(ED, hop, AUD(base), 200); const r1 = run(ED, hop, AUD(base), 200, r0.now, 25);
+  assert.ok(r1.bounce > r0.bounce + 40, `kicks add hops (${r1.bounce.toFixed(0)} vs ${r0.bounce.toFixed(0)})`);
+  const still = ED.dancer({ clips: ['groove'], hop: 0 }), swing = ED.dancer({ clips: ['groove'], hop: 0 }); still.setSong('d'); swing.setSong('d');
+  const hand = (d) => { const p = d.pose2d(0, 0, 1); return [p[40], p[41]]; };
+  let diff = 0; let n0 = 0;
+  for (let i = 0; i < 240; i++) { n0 += 16; still.update(16, AUD({ ...base, mid: 0 }), 1, n0); swing.update(16, AUD({ ...base, mid: 0.9 }), 1, n0); const a = hand(still), b = hand(swing); diff = Math.max(diff, Math.hypot(a[0] - b[0], a[1] - b[1])); }
+  assert.ok(diff > 60, 'mids swing the arms: ' + diff.toFixed(0));
+  const g = swing.ghostAt(200, 0, 0, 1); assert.ok(g && g.length === 52, 'ghost pose from 200 ms ago');
+  const cur = swing.pose2d(0, 0, 1); let dd = 0; for (let k = 0; k < 52; k++) dd += Math.abs(cur[k] - g[k]); assert.ok(dd > 20, 'the echo is a different (earlier) pose');
+});
+
+test('Time Echo II pages and libs are served', async () => {
+  const hub = createHub({ port: 0, host: '127.0.0.1', configFile: null, platform: 'linux', pcAudio: false, spotifyTokenFile: path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'bgs-')), 't.json'), log: () => {} });
+  const port = await hub.start(); const base = `http://127.0.0.1:${port}`;
+  try {
+    for (const p of ['/lib/echo-dance.js', '/lib/echo-scenes.css', '/mocap/clips.json']) { const r = await fetch(base + p); assert.equal(r.status, 200, p); await r.arrayBuffer(); }
+    for (const d of PACK) { const r = await fetch(`${base}/overlay/${d}`); assert.equal(r.status, 200, d); assert.match(await r.text(), /<div id="stage" data-w="\d+" data-h="\d+">/); }
+  } finally { await hub.stop(); }
+});

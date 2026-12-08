@@ -1,0 +1,153 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>BGS Overlay · Echo Stage</title>
+<link rel="stylesheet" href="/lib/base.css"><link rel="stylesheet" href="/lib/time-echo.css"><link rel="stylesheet" href="/lib/echo-scenes.css">
+<style>
+/* 33. ECHO STAGE: the live cover in the centre, nested neon frames behind it, light trails carrying blurred copies
+   of the cover off both sides, a dotted waveform skyline, the title below and ripple rings on a reflective floor. */
+#cvB{z-index:1}#cvF{z-index:6}
+.tile{border-radius:16px;box-shadow:0 0 0 2px rgba(53,200,255,.85),0 0 30px rgba(8,127,203,.7),0 0 60px rgba(120,70,216,.45)}
+.lab{text-align:center;margin-top:14px;font-size:11px;opacity:.85}
+.title{font:500 40px/1.12 Orbitron,Inter;letter-spacing:.16em;color:#EAF9FF;text-align:center;text-shadow:0 0 16px rgba(53,200,255,.75),0 0 2px rgba(255,255,255,.7);margin-top:2px}
+.artist{font:600 21px/1.3 Rajdhani,Inter;letter-spacing:.3em;text-transform:uppercase;color:rgba(201,241,255,.85);text-align:center;margin-top:6px}
+.tm{margin-top:12px}
+.te-portrait .title{font-size:44px}
+</style></head><body>
+<div id="dimdbg"></div>
+<div id="stage" data-w="1280" data-h="720"><div class="root paused-dim">
+ <canvas id="cvB" class="te-cv"></canvas>
+ <div class="np" id="np">
+  <div class="tile" id="tile"><img alt=""></div>
+  <div class="txt" id="txt"><div class="title mq-box" id="title"></div><div class="artist mq-box" id="artist"></div>
+   <div class="tm" id="tm"><span id="cur"></span><div class="bar"><i id="sc"></i></div><span id="dur"></span></div>
+   <div class="lab" id="lab">TIME ECHO &nbsp;·&nbsp; NOW PLAYING &nbsp;·&nbsp; <span id="badge" class="badge"></span></div></div>
+ </div>
+ <canvas id="cvF" class="te-cv"></canvas>
+ <div class="te-idle" id="idle">NO MUSIC PLAYING</div>
+</div></div>
+<script src="/lib/hub.js"></script><script src="/lib/bgs-dimension-engine.js"></script><script src="/lib/time-echo.js"></script><script>
+/* 33. ECHO STAGE — dimension engine (4D / 5D / 6D), flags per OBS source with ?d4=0 ?d5=0 ?d6=0, ?layout=portrait|landscape
+   4D TIME ECHO   nested frames behind the cover + the engine's ghost frames of the breathing cover, kick frame echo
+   5D AWARENESS   behaviour table below (trail speed, skyline height, ripples, frames, sparks)
+   6D PHASE LIGHT glow behind the cover by how fast it breathes */
+const DIM_FLAGS = { enable4D: true, enable5D: true, enable6D: true };
+const STAGE_BEHAVIOR = {
+  intro:     { flow: 0.6, sky: 0.6, ripple: 0.6, frames: 0.7, sparks: 0.3, echo: 0.7 },
+  groove:    { flow: 1.0, sky: 1.0, ripple: 1.0, frames: 1.0, sparks: 0.8, echo: 1.0 },
+  build:     { flow: 1.3, sky: 1.1, ripple: 1.1, frames: 1.15, sparks: 1.0, echo: 1.2 },
+  drop:      { flow: 1.8, sky: 1.35, ripple: 1.4, frames: 1.35, sparks: 1.8, echo: 1.4 },
+  breakdown: { flow: 0.5, sky: 0.6, ripple: 0.7, frames: 0.8, sparks: 0.3, echo: 0.8 },
+  outro:     { flow: 0.5, sky: 0.6, ripple: 0.6, frames: 0.7, sparks: 0.3, echo: 0.7 },
+  idle:      { flow: 0.0, sky: 0.15, ripple: 0.15, frames: 0.5, sparks: 0,   echo: 0 }
+};
+BGS.pageTheme = 'aurasonic';
+const $ = BGS.$, TE = TimeEcho, C = TE.C, TAU = TE.TAU, rgba = TE.rgba;
+const bx = $('cvB').getContext('2d'), fx = $('cvF').getContext('2d');
+const place = (el, x, y, w, h) => { el.style.left = x + 'px'; el.style.top = y + 'px'; if (w != null) el.style.width = w + 'px'; if (h != null) el.style.height = h + 'px'; };
+let L = null, stars = [];
+function onLayout(W, H, portrait) {
+  L = portrait ? { cx: W / 2, cy: 520, S: 300, txtY: 712, txtW: W - 80, ry: 1040, rx: 300, labY: 300 }
+               : { cx: W / 2, cy: 270, S: 216, txtY: 410, txtW: 640, ry: 640, rx: 300, labY: 112 };
+  place($('tile'), L.cx - L.S / 2, L.cy - L.S / 2, L.S, L.S);
+  place($('txt'), L.cx - L.txtW / 2, L.txtY, L.txtW);
+  $('tm').style.margin = `12px ${Math.round(L.txtW * 0.2)}px 0`;
+  $('idle').style.top = (L.txtY + 20) + 'px';
+  stars = []; for (let i = 0; i < 140; i++) stars.push({ x: TE.hash(i) * W, y: TE.hash(i + 300) * H, r: 0.5 + TE.hash(i + 600) * 1.3, p: TE.hash(i + 900) * TAU });
+}
+const D = TE.setup({ land: [1280, 720], port: [720, 1280], canvases: ['cvB', 'cvF'], onLayout, behavior: STAGE_BEHAVIOR, flags: DIM_FLAGS,
+  engine: (W, H) => ({ center: [W / 2, H / 2], kickRadius: 520, kickStrength: 240, maxElements: 8, ghostSpacingMs: 90, echoMs: 950, phaseSpeedRef: 160 }) });
+const hTile = D.registerElement('cover', { mode: 'trail+phase', params: { phase: 'value', echo: true, speedRef: 160 } });
+const art = BGS.bindArt($('tile'));
+const blur = document.createElement('canvas'); blur.width = blur.height = 128; const blx = blur.getContext('2d'); let blurSrc = '';
+function coverImg() { const im = art && art.top; return im && im.complete && im.naturalWidth ? im : null; }
+function refreshBlur(im) { if (!im || im.src === blurSrc) return; blurSrc = im.src; blx.clearRect(0, 0, 128, 128); blx.filter = 'blur(5px) saturate(1.3)'; blx.drawImage(im, -8, -8, 144, 144); blx.filter = 'none'; }
+const sparks = TE.sparks(220);
+let flow = 0, rip = 0, ripples = [], bassS = 0, kickFrame = 0;
+D.onKick((s) => { ripples.push({ t: performance.now(), s }); if (ripples.length > 8) ripples.shift(); kickFrame = 1;
+  if (!L) return; const n = Math.round(10 * s * D.getBehavior().sparks); for (let i = 0; i < n; i++) { const a = Math.random() * TAU, v = 60 + Math.random() * 200; sparks.spawn(L.cx + Math.cos(a) * L.S * 0.55, L.cy + Math.sin(a) * L.S * 0.55, Math.cos(a) * v, Math.sin(a) * v, 400 + Math.random() * 500, 2 + Math.random() * 3, Math.random() < 0.4 ? C.white : (Math.random() < 0.5 ? C.cyan : C.violet)); } });
+
+TE.frame((dt) => {
+  if (!L) return; const W = TE.W, H = TE.H, dpr = TE.dpr, { cx, cy, S } = L;
+  D.update(dt);
+  const B = D.getBehavior(), mo = D.getMotion(), pulse = D.getPulse(), spec = D.getSpectrum(), pr = BGS.progress(), sp = TE.speed;
+  const bass = (spec[0] + spec[1] + spec[2] + spec[3]) / 4; bassS += (bass - bassS) * Math.min(1, dt / 90);
+  let level = 0; for (let i = 0; i < spec.length; i++) level += spec[i]; level /= spec.length;
+  const tv = 100 * (1 + bassS * 0.05 * mo + pulse * 0.03);
+  D.set(hTile, cx, cy - bassS * 10 * mo, tv); D.commit();
+  $('tile').style.transform = `scale(${(tv / 100).toFixed(4)})`;
+  const im = pr.playing ? coverImg() : null; refreshBlur(im);
+  // ---------- back: stars, skyline, trails + cover cards, frames, floor ----------
+  bx.setTransform(dpr, 0, 0, dpr, 0, 0); bx.clearRect(0, 0, W, H);
+  const tnow = performance.now() / 1000;
+  bx.fillStyle = '#fff'; for (const s of stars) { bx.globalAlpha = 0.18 + 0.32 * (0.5 + 0.5 * Math.sin(tnow * 1.3 * mo + s.p)); bx.fillRect(s.x, s.y, s.r, s.r); } bx.globalAlpha = 1;
+  // dotted waveform skyline (bass at the centre, mirrored)
+  const base = cy - S * 0.02, colW = 7;
+  for (let x = colW / 2; x < W; x += colW) {
+    const f = Math.abs(x - cx) / (W / 2), v = TE.specAt(spec, Math.min(1, f * 1.1)) * (0.75 + 0.25 * TE.hash(x | 0));
+    const h = (4 + v * S * 0.62 * B.sky) * (0.3 + 0.7 * mo) * (1 - f * 0.45), col = TE.mix(C.cyan, C.violet, x / W);
+    for (let y = 0; y < h; y += 5) { bx.fillStyle = rgba(col, 0.55 * (1 - y / (h + 8)) * (1 - f * 0.5)); bx.fillRect(x - 1, base - y, 2, 2); }
+  }
+  // light trails
+  flow += dt / 1000 * (0.03 + 0.11 * level) * B.flow * mo * sp;
+  bx.globalCompositeOperation = 'lighter';
+  for (const side of [-1, 1]) {
+    const col = side < 0 ? C.cyan : C.violet, x0 = cx + side * S * 0.5, x1 = side < 0 ? -30 : W + 30;
+    for (let i = 0; i < 9; i++) {
+      const y0 = cy + S * (0.02 + i * 0.04), y1 = cy + S * (0.1 + i * 0.075), my = (y0 + y1) / 2 + S * (0.06 + i * 0.012);
+      const g = bx.createLinearGradient(x0, 0, x1, 0); g.addColorStop(0, rgba(col, 0)); g.addColorStop(0.15, rgba(col, 0.55 - i * 0.04)); g.addColorStop(1, rgba(col, 0.05));
+      bx.strokeStyle = g; bx.lineWidth = i % 3 === 0 ? 2.4 : 1.2; bx.setLineDash(i % 2 ? [] : [60 + i * 9, 26]); bx.lineDashOffset = side * flow * 2400 * (1 + i * 0.1);
+      bx.beginPath(); bx.moveTo(x0, y0); bx.quadraticCurveTo((x0 + x1) / 2, my, x1, y1); bx.stroke();
+    }
+  }
+  bx.setLineDash([]); bx.globalCompositeOperation = 'source-over';
+  // blurred, stretched cover copies riding the trails outward
+  if (im) for (const side of [-1, 1]) {
+    const col = side < 0 ? C.cyan : C.violet, N = TE.portrait ? 6 : 9;
+    for (let i = N - 1; i >= 0; i--) {
+      const u = ((i / N) + flow) % 1, h = S * (0.78 - 0.48 * u), w = h * (0.66 - 0.3 * u);
+      const x = cx + side * (S * 0.62 + u * (W / 2 - S * 0.45)), y = cy + u * S * 0.06 - h / 2;
+      const a = Math.min(1, u * 14) * (1 - u) * 0.85;
+      bx.globalAlpha = a * 0.35; bx.drawImage(blur, x - w / 2 + side * 10, y, w * 1.25, h);
+      bx.globalAlpha = a * 0.75; bx.drawImage(u < 0.25 ? im : blur, x - w / 2, y, w, h);
+      bx.globalCompositeOperation = 'lighter'; bx.globalAlpha = a * 0.25; bx.fillStyle = rgba(col, 1); bx.fillRect(x - w / 2, y, w, h);
+      bx.globalAlpha = a * 0.6; bx.strokeStyle = rgba(col, 1); bx.lineWidth = 1; bx.strokeRect(x - w / 2, y, w, h);
+      bx.globalCompositeOperation = 'source-over';
+      bx.save(); bx.globalAlpha = a * 0.16; bx.translate(0, (y + h) * 2 + 6); bx.scale(1, -1); bx.drawImage(blur, x - w / 2, y, w, h); bx.restore();
+    }
+    bx.globalAlpha = 1;
+  }
+  // nested neon frames behind the cover (cyan -> violet, stepping upward), expanding on kicks
+  kickFrame = Math.max(0, kickFrame - dt / 600);
+  for (let k = 6; k >= 1; k--) {
+    const s = S * (1 + k * 0.085) + kickFrame * k * 5 * mo, y = cy - k * S * 0.04, col = TE.mix(C.cyan, C.violet, k / 6), a = (0.85 - k * 0.11) * B.frames * (0.5 + 0.5 * Math.max(mo, 0.3));
+    bx.beginPath(); TE.rr(bx, cx - s / 2, y - s / 2, s, s, 16 + k * 2);
+    bx.strokeStyle = rgba(col, a * 0.18); bx.lineWidth = 7; bx.stroke(); bx.strokeStyle = rgba(col, a); bx.lineWidth = 1.6; bx.stroke();
+  }
+  // 4D: ghost frames of the breathing cover + kick echo
+  const g = D.ghosts(hTile), ng = g.length / 4;
+  for (let k = ng - 1; k >= 0; k--) { const o = k * 4, a = g[o + 3] * B.echo; if (a < 0.006) continue; const s = S * g[o + 2] / 100 + (k + 1) * 10 * mo; bx.beginPath(); TE.rr(bx, g[o] - s / 2, g[o + 1] - s / 2 - (k + 1) * 4, s, s, 18); bx.strokeStyle = rgba(TE.mix(C.cyan, C.magenta, k / Math.max(1, ng - 1)), Math.min(1, a * 1.6)); bx.lineWidth = 1.4; bx.stroke(); }
+  const e = D.echo(hTile); if (e[3] > 0.01) { const s = S * (1.05 + (1 - e[3]) * 0.4); bx.beginPath(); TE.rr(bx, cx - s / 2, cy - s / 2, s, s, 22); bx.strokeStyle = rgba(C.magenta, e[3] * 0.7 * B.echo); bx.lineWidth = 2; bx.stroke(); }
+  // 6D phase glow behind the cover
+  const ph = D.phase(hTile);
+  bx.globalCompositeOperation = 'lighter';
+  if (ph.a > 0.02) { bx.globalAlpha = Math.min(1, ph.a * 0.8); bx.drawImage(TE.soft([ph.r * 255, ph.g * 255, ph.b * 255]), cx - S, cy - S, S * 2, S * 2); }
+  // reflective floor: soft glow, cover reflection, concentric ripples
+  const ry = L.ry, rx = L.rx;
+  bx.globalAlpha = 0.35 + 0.3 * pulse; bx.drawImage(TE.soft(C.blue), cx - rx * 1.2, ry - rx * 0.3, rx * 2.4, rx * 0.6); bx.globalAlpha = 1;
+  bx.globalCompositeOperation = 'source-over';
+  if (im) { bx.save(); bx.globalAlpha = 0.22; bx.translate(cx, ry); bx.scale(1, -0.32); bx.drawImage(im, -S * 0.35, -S * 0.9, S * 0.7, S * 0.7); bx.restore(); bx.globalAlpha = 1; }
+  rip += dt * 0.00012 * Math.max(0.05, mo) * B.ripple * sp;
+  for (let k = 0; k < 7; k++) { const q = (k + rip) % 7 / 7, r = rx * (0.08 + q * 0.92); bx.strokeStyle = rgba(TE.mix(C.cyan, C.violet, q), (1 - q) * 0.55 * (0.4 + 0.6 * B.ripple)); bx.lineWidth = 2.2 * (1 - q) + 0.6; bx.beginPath(); bx.ellipse(cx, ry, r, r * 0.2, 0, 0, TAU); bx.stroke(); }
+  const pnow = performance.now(); ripples = ripples.filter((r) => pnow - r.t < 1500);
+  for (const r of ripples) { const k = (pnow - r.t) / 1500, rr = rx * (0.1 + k * 1.05); bx.strokeStyle = rgba(TE.mix(C.white, C.cyan, k), (1 - k) * 0.7 * r.s * mo); bx.lineWidth = 3 * (1 - k) + 0.5; bx.beginPath(); bx.ellipse(cx, ry, rr, rr * 0.2, 0, 0, TAU); bx.stroke(); }
+  // ---------- front: cover rim light + sparks ----------
+  fx.setTransform(dpr, 0, 0, dpr, 0, 0); fx.clearRect(0, 0, W, H);
+  const s2 = S * tv / 100; fx.globalCompositeOperation = 'lighter';
+  const gr = fx.createLinearGradient(cx - s2 / 2, 0, cx + s2 / 2, 0); gr.addColorStop(0, '#35C8FF'); gr.addColorStop(0.5, '#087FCB'); gr.addColorStop(1, '#7846D8');
+  fx.strokeStyle = gr; fx.globalAlpha = 0.5 + 0.5 * pulse; fx.lineWidth = 2; fx.beginPath(); TE.rr(fx, cx - s2 / 2 - 4, cy - s2 / 2 - 4, s2 + 8, s2 + 8, 18); fx.stroke(); fx.globalAlpha = 1;
+  fx.globalCompositeOperation = 'source-over';
+  sparks.step(fx, dt, Math.max(0.15, mo), false);
+});
+BGS.bindProgress({ scale: $('sc'), cur: $('cur'), dur: $('dur') });
+BGS.on('track', (t, p, { first }) => { if (!t) return;
+  BGS.swap($('np'), () => { TE.fitTitle($('title'), t.title, { lines: 2, min: 0.5 }); TE.fitTitle($('artist'), t.artist || '', { lines: 1, min: 0.7 }); $('badge').textContent = BGS.sourceLabel(t); }, { first, inMs: 900 }); });
+BGS.start();
+</script></body></html>

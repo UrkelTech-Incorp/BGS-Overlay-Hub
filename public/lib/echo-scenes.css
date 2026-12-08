@@ -1,0 +1,14 @@
+/* BGS "Time Echo II" (overlays 33-38): shared now-playing block on top of time-echo.css. Brand lock:
+   #101923 #087FCB #35C8FF #7846D8 #B43EAD, fonts Rajdhani / Orbitron / Bebas Neue / Inter. */
+.np{position:absolute;inset:0;z-index:5;pointer-events:none;transition:opacity .6s var(--ease)}
+body:not(.is-playing) .np{opacity:0}
+.np .tile{position:absolute;overflow:hidden;background:#101923}
+.np .txt{position:absolute}
+.np .lab{font:600 12px/1 Orbitron,Inter;letter-spacing:.32em;color:#35C8FF;text-shadow:0 0 10px rgba(53,200,255,.8);white-space:nowrap;overflow:hidden}
+.np .tm{display:flex;align-items:center;gap:12px;font:600 15px/1 Rajdhani,Inter;letter-spacing:.08em;color:rgba(201,241,255,.82)}
+.np .bar{flex:1;height:4px;border-radius:2px;background:rgba(255,255,255,.13);position:relative;overflow:hidden}
+.np .bar i{position:absolute;inset:0;transform-origin:0 50%;transform:scaleX(0);background:linear-gradient(90deg,#087FCB,#35C8FF);box-shadow:0 0 10px #35C8FF}
+.np.t-out .txt,.np.t-out .tile{opacity:0;transition:opacity .3s}
+.np.t-in .txt{animation:np-in .8s var(--ease) backwards}.np.t-in .tile{animation:np-tin .9s var(--ease) backwards}
+@keyframes np-in{from{opacity:0;transform:translateY(12px)}}@keyframes np-tin{from{opacity:0;transform:scale(.9);filter:blur(6px)}}
+.np .title .mq-in,.np .artist .mq-in{display:inline-block}

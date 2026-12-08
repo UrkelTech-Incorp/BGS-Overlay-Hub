@@ -1,0 +1,120 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>BGS Overlay · Echo Line Dancer</title>
+<link rel="stylesheet" href="/lib/base.css"><link rel="stylesheet" href="/lib/time-echo.css"><link rel="stylesheet" href="/lib/echo-scenes.css">
+<style>
+/* 37. ECHO LINE DANCER: a glowing warm line-art dancer who DANCES TO THE LIVE FFT (recorded mocap, public/lib/echo-dance.js),
+   fainter ghost copies trailing the real moves, sparks bursting at the feet on kicks, a reflection on the dark floor and a
+   cyan AUDIO VISUALIZER panel with waveform, bar spectrum and the current song. */
+#cvB{z-index:1}#cvF{z-index:4}
+.tile{border-radius:4px;box-shadow:0 0 0 1px rgba(53,200,255,.7),0 0 14px rgba(53,200,255,.5)}
+.hl{position:absolute;font:700 13px/1 Orbitron,Inter;letter-spacing:.2em;color:#C9F1FF;text-shadow:0 0 10px rgba(53,200,255,.9);white-space:nowrap}
+.hr{position:absolute;font:600 12px/1 Orbitron,Inter;letter-spacing:.22em;color:#35C8FF;text-align:right;white-space:nowrap}
+.title{font:700 25px/1.12 Rajdhani,Inter;letter-spacing:.05em;color:#fff;text-shadow:0 0 12px rgba(53,200,255,.6)}
+.artist{font:600 17px/1.3 Rajdhani,Inter;letter-spacing:.12em;text-transform:uppercase;color:rgba(201,241,255,.8)}
+.act{position:absolute;display:flex;justify-content:space-between;font:700 16px/1 Orbitron,Inter;letter-spacing:.1em;color:#35C8FF;text-shadow:0 0 10px rgba(53,200,255,.8)}
+.act small{font:600 13px/1 Rajdhani,Inter;letter-spacing:.14em;color:rgba(201,241,255,.8);align-self:center}
+.tmw{position:absolute}
+</style></head><body>
+<div id="dimdbg"></div>
+<div id="stage" data-w="1280" data-h="760"><div class="root paused-dim">
+ <canvas id="cvB" class="te-cv"></canvas><canvas id="cvF" class="te-cv"></canvas>
+ <div class="np" id="np"><div class="hl" id="hl">AUDIO VISUALIZER</div><div class="hr" id="hr">TIME ECHO</div>
+  <div class="tile" id="tile"><img alt=""></div>
+  <div class="txt" id="txt"><div class="title mq-box" id="title"></div><div class="artist mq-box" id="artist"></div></div>
+  <div class="act" id="act"><span>01. ACTIVE</span><small id="bpm"></small></div>
+  <div class="tmw" id="tmw"><div class="tm"><span id="cur"></span><div class="bar"><i id="sc"></i></div><span id="dur"></span></div><div class="lab" style="margin-top:8px;font-size:10px;opacity:.7"><span id="badge" class="badge"></span></div></div></div>
+ <div class="te-idle" id="idle">NO MUSIC PLAYING</div>
+</div></div>
+<script src="/lib/hub.js"></script><script src="/lib/bgs-dimension-engine.js"></script><script src="/lib/time-echo.js"></script><script src="/lib/echo-dance.js"></script><script>
+/* 37. ECHO LINE DANCER — dimension engine (4D / 5D / 6D), ?d4=0 ?d5=0 ?d6=0, ?layout=portrait|landscape
+   DANCE          EchoDance mocap driven by the FFT: loudness = how much, hub tempo = how fast, bass = knee bounce and
+                  hops / turns on kicks (with a spark burst at both feet), mids = arm swings, treble = hand flicks + sparks
+   4D TIME ECHO   four ghost copies = the dancer's real poses 90..360 ms ago (engine ghost alphas)
+   5D AWARENESS   behaviour table (glow, sparks, ghosts, panel)
+   6D PHASE LIGHT the line glow heats up with how fast the dancer moves
+   The warm orange line glow is kept on purpose so it still reads like the concept; the panel is brand cyan. */
+const DIM_FLAGS = { enable4D: true, enable5D: true, enable6D: true };
+const LINE_BEHAVIOR = {
+  intro:     { glow: 0.7, sparks: 0.4, echo: 0.7, panel: 0.8 },
+  groove:    { glow: 1.0, sparks: 1.0, echo: 1.0, panel: 1.0 },
+  build:     { glow: 1.1, sparks: 1.2, echo: 1.2, panel: 1.1 },
+  drop:      { glow: 1.35, sparks: 2.0, echo: 1.4, panel: 1.3 },
+  breakdown: { glow: 0.7, sparks: 0.4, echo: 0.8, panel: 0.8 },
+  outro:     { glow: 0.6, sparks: 0.4, echo: 0.7, panel: 0.8 },
+  idle:      { glow: 0.45, sparks: 0, echo: 0, panel: 0.4 }
+};
+BGS.pageTheme = 'aurasonic';
+const $ = BGS.$, TE = TimeEcho, ED = EchoDance, C = TE.C, TAU = TE.TAU, rgba = TE.rgba;
+const ORANGE = [255, 140, 44], HOT = [255, 196, 120], CREAM = [255, 226, 196]; // the concept's warm line glow
+const bx = $('cvB').getContext('2d'), fx = $('cvF').getContext('2d');
+const place = (el, x, y, w, h) => { el.style.left = x + 'px'; el.style.top = y + 'px'; if (w != null) el.style.width = w + 'px'; if (h != null) el.style.height = h + 'px'; };
+let L = null;
+function onLayout(W, H, portrait) {
+  L = portrait ? { cx: 380, fy: 700, s: 0.27, P: { x: 60, y: 790, w: 640, h: 430 } } : { cx: 420, fy: 600, s: 0.25, P: { x: 820, y: 150, w: 410, h: 450 } };
+  const P = L.P, ts = 76;
+  place($('hl'), P.x + 18, P.y + 18); place($('hr'), P.x + P.w - 218, P.y + 19, 200);
+  place($('tile'), P.x + 18, P.y + 250, ts, ts); place($('txt'), P.x + 30 + ts, P.y + 250, P.w - ts - 50);
+  place($('act'), P.x + 18, P.y + 344, P.w - 36); place($('tmw'), P.x + 18, P.y + 376, P.w - 36);
+  $('idle').style.top = (P.y + P.h / 2) + 'px';
+}
+const D = TE.setup({ land: [1280, 760], port: [760, 1280], canvases: ['cvB', 'cvF'], onLayout, behavior: LINE_BEHAVIOR, flags: DIM_FLAGS,
+  engine: (W, H) => ({ center: [W / 2, H / 2], kickRadius: 520, kickStrength: 220, maxElements: 4, ghostSpacingMs: 90, echoMs: 900, phaseSpeedRef: 260 }) });
+const dancer = ED.dancer({ clips: ['twist', 'bounce', 'groove', 'whirl', 'patch'], yaw: 0.6, seed: 5, hop: TE.REDUCED ? 0 : 1.3, arms: 1.25, flick: 1.2 });
+window.__dancers = [dancer];
+const hD = D.registerElement('dancer', { mode: 'trail+phase', params: { phase: 'value', speedRef: 260 } });
+ED.load().then(() => dancer.setSong(BGS.track ? BGS.track.key || BGS.track.title : ''));
+const sparks = TE.sparks(320);
+const P2 = new Float32Array(52);
+function burst(n, sp) { const p = dancer.pose2d(L.cx, L.fy, L.s, P2); for (const j of [4, 8]) for (let i = 0; i < n; i++) { const a = -Math.PI / 2 + (Math.random() - 0.5) * 2.6, v = 80 + Math.random() * 260 * sp; sparks.spawn(p[j * 2], p[j * 2 + 1], Math.cos(a) * v, Math.sin(a) * v, 350 + Math.random() * 500, 1.6 + Math.random() * 2.4, Math.random() < 0.4 ? C.white : (Math.random() < 0.5 ? ORANGE : HOT), 520); } }
+D.onKick((s) => { dancer.kick(s); if (L && dancer.drive > 0.2) burst(Math.round(10 * s * D.getBehavior().sparks), s); });
+BGS.bindArt($('tile'));
+function line(cx, p, s, a, heat, wide) {
+  cx.beginPath(); ED.contour(cx, p, s, 0.8);
+  if (wide) { cx.strokeStyle = rgba(ORANGE, 0.16 * a); cx.lineWidth = 8; cx.stroke(); }
+  cx.strokeStyle = rgba(TE.mix(ORANGE, HOT, heat), 0.85 * a); cx.lineWidth = 2.4; cx.stroke();
+  cx.strokeStyle = rgba(CREAM, 0.9 * a); cx.lineWidth = 0.9; cx.stroke();
+}
+let wav = 0;
+TE.frame((dt) => {
+  if (!L) return; const W = TE.W, H = TE.H, dpr = TE.dpr, { cx, fy, s } = L;
+  D.update(dt);
+  const B = D.getBehavior(), mo = D.getMotion(), pulse = D.getPulse(), a = ED.audio(D, BGS), sp = TE.speed * (TE.REDUCED ? 0.6 : 1);
+  dancer.update(dt, a, sp); const p = dancer.pose2d(cx, fy, s, P2); D.set(hD, p[0], p[1], dancer.drive * 100); D.commit();
+  bx.setTransform(dpr, 0, 0, dpr, 0, 0); bx.clearRect(0, 0, W, H);
+  bx.globalCompositeOperation = 'lighter';
+  // floor glow + reflection
+  bx.globalAlpha = 0.35 + 0.4 * pulse; bx.drawImage(TE.soft(ORANGE), cx - 260, fy - 26, 520, 52); bx.globalAlpha = 1;
+  bx.save(); bx.translate(0, fy * 2); bx.scale(1, -1); line(bx, p, s, 0.16 * B.glow, 0, false); bx.restore();
+  // 4D ghost copies: the real poses 90..360 ms ago, trailing behind
+  const gh = D.ghosts(hD), ng = Math.min(4, gh.length / 4);
+  for (let k = ng - 1; k >= 0; k--) { const al = gh[k * 4 + 3] * B.echo * 2.2; if (al < 0.02) continue; const q = dancer.ghostAt((k + 1) * 90, cx - (k + 1) * 24 * dancer.drive, fy, s); if (!q) continue;
+    bx.beginPath(); ED.contour(bx, q, s, 0.8); bx.strokeStyle = rgba(CREAM, Math.min(0.7, al * 0.8)); bx.lineWidth = 1.4; bx.stroke(); bx.strokeStyle = rgba(ORANGE, Math.min(0.3, al * 0.3)); bx.lineWidth = 5; bx.stroke(); }
+  // the dancer (6D: hotter when moving fast)
+  const ph = D.phase(hD); line(bx, p, s, Math.min(1, (0.75 + 0.25 * mo) * B.glow + pulse * 0.2), Math.min(1, ph.a * 0.9 + pulse * 0.4), true);
+  if (ph.a > 0.03) { bx.globalAlpha = Math.min(0.7, ph.a * 0.5); bx.drawImage(TE.soft(ORANGE), p[0] - 180, p[1] - 240, 360, 360); bx.globalAlpha = 1; }
+  for (const j of [4, 8]) { const gz = 16 + 46 * (a.bass * 0.6 + pulse * 0.6) * mo; bx.drawImage(TE.glow(HOT), p[j * 2] - gz / 2, p[j * 2 + 1] - gz / 2, gz, gz); }
+  if (a.playing && dancer.drive > 0.2 && Math.random() < a.treble * B.sparks * dt / 40) burst(1, 0.6);
+  for (let i = 0; i < 2; i++) if (a.playing && Math.random() < a.treble * dt / 70 * B.sparks) { sparks.spawn(cx + (Math.random() - 0.5) * 340, fy - Math.random() * 420, (Math.random() - 0.5) * 30, -20, 900, 1.6, ORANGE); }
+  sparks.step(bx, dt, Math.max(0.15, mo), true);
+  bx.globalCompositeOperation = 'source-over';
+  // ---- AUDIO VISUALIZER panel ----
+  fx.setTransform(dpr, 0, 0, dpr, 0, 0); fx.clearRect(0, 0, W, H);
+  const P = L.P, c = 16; fx.beginPath(); fx.moveTo(P.x + c, P.y); fx.lineTo(P.x + P.w - c, P.y); fx.lineTo(P.x + P.w, P.y + c); fx.lineTo(P.x + P.w, P.y + P.h - c); fx.lineTo(P.x + P.w - c, P.y + P.h); fx.lineTo(P.x + c, P.y + P.h); fx.lineTo(P.x, P.y + P.h - c); fx.lineTo(P.x, P.y + c); fx.closePath();
+  fx.fillStyle = 'rgba(16,25,35,.78)'; fx.fill(); fx.strokeStyle = rgba(C.cyan, 0.75); fx.lineWidth = 1.5; fx.stroke();
+  fx.globalCompositeOperation = 'lighter'; fx.globalAlpha = 0.5 + 0.4 * pulse; fx.drawImage(TE.glow(C.cyan), P.x - 8, P.y - 8, 16, 16); fx.drawImage(TE.glow(C.cyan), P.x + P.w - 8, P.y + P.h - 8, 16, 16); fx.globalAlpha = 1; fx.globalCompositeOperation = 'source-over';
+  fx.strokeStyle = rgba(C.cyan, 0.3); fx.lineWidth = 1; fx.beginPath(); fx.moveTo(P.x + 18, P.y + 42); fx.lineTo(P.x + P.w - 18, P.y + 42); fx.stroke();
+  // waveform
+  wav += dt / 1000 * 10 * sp * Math.max(0.05, mo); const wy = P.y + 100, ww = P.w - 36;
+  fx.strokeStyle = rgba(C.cyan, 0.95); fx.lineWidth = 1.6; fx.beginPath();
+  for (let x = 0; x <= ww; x += 2) { const f = x / ww, env = Math.pow(Math.sin(f * Math.PI), 1.5), v = (0.15 + TE.specAt(a.spec, (f * 2.3) % 1)) * env * 44 * B.panel * (0.2 + 0.8 * mo); fx.lineTo(P.x + 18 + x, wy + Math.sin(x * 0.42 + wav * 2.4) * v * Math.sin(x * 0.07 + wav)); }
+  fx.stroke();
+  // bar spectrum
+  const by = P.y + 228, n = 32, bw = ww / n; fx.fillStyle = rgba(C.cyan, 0.85);
+  for (let k = 0; k < n; k++) { const v = a.spec[k] || 0, h = 3 + v * 66 * B.panel; fx.fillRect(P.x + 18 + k * bw + 1, by - h, bw - 2.5, h); }
+  fx.strokeStyle = rgba(C.cyan, 0.3); fx.beginPath(); fx.moveTo(P.x + 18, by + 4); fx.lineTo(P.x + P.w - 18, by + 4); fx.stroke();
+  const bpm = Math.round((BGS.audio && BGS.audio.bpm) || 120), bt = 'TEMPO ' + bpm + ' BPM'; if ($('bpm').textContent !== bt) $('bpm').textContent = bt;
+});
+BGS.bindProgress({ scale: $('sc'), cur: $('cur'), dur: $('dur') });
+BGS.on('track', (t, p, { first }) => { if (!t) return; dancer.setSong(t.key || t.title);
+  BGS.swap($('np'), () => { TE.fitTitle($('title'), t.title, { lines: 2, min: 0.55 }); TE.fitTitle($('artist'), t.artist || '', { lines: 1, min: 0.7 }); $('badge').textContent = BGS.sourceLabel(t); }, { first, inMs: 900 }); });
+BGS.start();
+</script></body></html>

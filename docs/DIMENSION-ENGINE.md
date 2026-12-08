@@ -212,3 +212,28 @@ Each page has its own 7-row behaviour table (`CARD_BEHAVIOR`, `WAVE_BEHAVIOR`, `
 ### Title fitting (v1.4.1)
 
 `TimeEcho.fitTitle(box, text, {twoTone, lines, min, minTrack})` in `public/lib/time-echo.js` replaces `BGS.marquee` for the card, burst and vinyl titles and artists: 1) one line at the design size, 2) shrink down to `min` × design size, 3) wrap onto up to `lines` balanced lines (every split rendered and measured in the DOM; natural breaks before "(" or after "," preferred), shrinking down to `min`, 4) only then a marquee at the minimum size that starts at the beginning, holds 3.5 s, glides to the end at 55 px/s, holds 2 s, fades out and restarts at the beginning. It re-fits on layout changes (16:9 / 9:16) and when fonts load. `TimeEcho.fitInfo()` reports the mode of each box.
+
+## Time Echo II (v1.5.0): six scenes, four with FFT-driven dancers
+
+`echostage`, `echocity`, `echosunset`, `echoholo`, `echoline`, `echolight` (gallery 33-38) use `TimeEcho.setup` / `TimeEcho.frame` / `TimeEcho.fitTitle` like 29-32, plus a shared `public/lib/echo-scenes.css` for the Now Playing block.
+
+| Style | Elements | 4D Time Echo | 6D Phase Light |
+|---|---|---|---|
+| 33 Echo Stage | 1 (the cover: drift + scale) | ghost frames of the breathing cover, kick frame expanding | glow behind the cover |
+| 34 Echo City | 21 towers (v = height) | hollow glass top at each tower's recent peak (max of `ghosts()` heights) | warm / cool glow at rising / falling tower tops |
+| 35 Echo Sunset | 5 dancers (hips, v = drive) | dark motion smears = the dancers' real poses 70-350 ms ago, alpha from `ghosts()` | rim light brightens with dancer speed |
+| 36 Echo Hologram | 1 dancer | 3 afterimages, poses 110 / 220 / 330 ms ago | hologram brightens / shifts hue with speed |
+| 37 Echo Line Dancer | 1 dancer | 4 ghost copies, poses 90-360 ms ago | line glow heats up with speed |
+| 38 Echo Lightning | 2 figures | "time lapse" strokes of past poses | bolts flare whiter with speed |
+
+### FFT-driven dance (`public/lib/echo-dance.js`)
+
+`EchoDance.dancer(opts)` plays the recorded CMU mocap clips from `public/mocap/clips.json` (26 joints, 30 fps) flat on a 2D canvas. Each frame `dancer.update(dt, EchoDance.audio(D, BGS), speed)`:
+
+- **drive** (0..1) = engine motion × (level + bass). It gates clip playback and blends the pose between a relaxed standing pose (silence / idle / paused) and the full recorded dance.
+- **tempo**: playback rate = hub tempo (`BGS.audio.bpm`) / clip tempo, folded into 0.7-1.45×, × drive, pushed forward by the beat pulse. Its own beat clock (phase-locked to engine kicks) switches clips every 16 beats.
+- **bass**: knee-bend bounce from pulse + bass; engine kicks (`D.onKick`) trigger hops (from the floor only) and small body turns.
+- **mids**: two-beat pendulum arm swing about the shoulders and a torso sway.
+- **treble**: wrist / hand flicks and head accents; the styles also use it for sparks, glints and lightning branches.
+- Every pose is kept for ~1.2 s; `dancer.ghostAt(ms)` returns the real past pose for the echo trails, with alphas from `D.ghosts(h)` (so `?d4=0` removes the trails).
+

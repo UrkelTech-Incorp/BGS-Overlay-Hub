@@ -1,0 +1,167 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>BGS Overlay · Echo City</title>
+<link rel="stylesheet" href="/lib/base.css"><link rel="stylesheet" href="/lib/time-echo.css"><link rel="stylesheet" href="/lib/echo-scenes.css">
+<style>
+/* 34. ECHO CITY: an isometric night city whose central towers are a 3D equalizer (stacked glowing segments, warm at
+   the top fading to magenta), glowing roads, searchlights, a HUD column (waveform, bars, two gauges, level charts) and
+   a glass Now Playing card. ?panel=0 drops the sky / ground fill for a transparent scene. */
+#cvB{z-index:1}#cvT{z-index:2}#cvF{z-index:3}
+.card{position:absolute;border-radius:18px;background:linear-gradient(160deg,rgba(16,25,35,.84),rgba(16,25,35,.68) 60%,rgba(36,24,70,.7));box-shadow:0 0 0 1.5px rgba(53,200,255,.55),0 0 30px rgba(8,127,203,.35)}
+.tile{border-radius:12px;box-shadow:0 0 0 1.5px rgba(53,200,255,.7),0 0 18px rgba(8,127,203,.6)}
+.title{font:400 50px/1.02 'Bebas Neue',Rajdhani,Inter;letter-spacing:.04em;color:#fff;text-shadow:0 0 16px rgba(53,200,255,.7);margin-top:8px}
+.artist{font:600 22px/1.25 Rajdhani,Inter;letter-spacing:.06em;color:rgba(229,228,226,.88)}
+.tm{margin-top:10px}
+</style></head><body>
+<div id="dimdbg"></div>
+<div id="stage" data-w="1600" data-h="900"><div class="root paused-dim">
+ <canvas id="cvB" class="te-cv"></canvas><canvas id="cvT" class="te-cv"></canvas><canvas id="cvF" class="te-cv"></canvas>
+ <div class="np" id="np"><div class="card" id="card"></div>
+  <div class="tile" id="tile"><img alt=""></div>
+  <div class="txt" id="txt"><div class="lab">NOW PLAYING &nbsp;·&nbsp; <span id="badge" class="badge"></span></div><div class="title mq-box" id="title"></div><div class="artist mq-box" id="artist"></div>
+   <div class="tm"><span id="cur"></span><div class="bar"><i id="sc"></i></div><span id="dur"></span></div></div>
+ </div>
+ <div class="te-idle" id="idle">NO MUSIC PLAYING</div>
+</div></div>
+<script src="/lib/hub.js"></script><script src="/lib/bgs-dimension-engine.js"></script><script src="/lib/time-echo.js"></script><script>
+/* 34. ECHO CITY — dimension engine (4D / 5D / 6D), ?d4=0 ?d5=0 ?d6=0, ?layout=portrait|landscape, ?panel=0
+   4D TIME ECHO   every tower keeps a hollow glass top at its recent peak (the engine's ghost heights)
+   5D AWARENESS   behaviour table below (tower gain, beams, road glow, HUD)
+   6D PHASE LIGHT rising towers glow warm, falling towers cool at their tops
+   Warm tower / road glow is kept on purpose so the scene still reads like Tevin's concept art. */
+const DIM_FLAGS = { enable4D: true, enable5D: true, enable6D: true };
+const CITY_BEHAVIOR = {
+  intro:     { gain: 0.7, beams: 0.6, roads: 0.7, hud: 0.8, echo: 0.7 },
+  groove:    { gain: 1.0, beams: 1.0, roads: 1.0, hud: 1.0, echo: 1.0 },
+  build:     { gain: 1.1, beams: 1.2, roads: 1.1, hud: 1.1, echo: 1.2 },
+  drop:      { gain: 1.3, beams: 1.6, roads: 1.4, hud: 1.3, echo: 1.4 },
+  breakdown: { gain: 0.7, beams: 0.5, roads: 0.8, hud: 0.8, echo: 0.8 },
+  outro:     { gain: 0.7, beams: 0.5, roads: 0.7, hud: 0.8, echo: 0.7 },
+  idle:      { gain: 0.15, beams: 0.2, roads: 0.5, hud: 0.4, echo: 0 }
+};
+BGS.pageTheme = 'aurasonic';
+const $ = BGS.$, TE = TimeEcho, C = TE.C, TAU = TE.TAU, rgba = TE.rgba;
+const ORANGE = [255, 146, 52], AMBER = [255, 186, 92], PINK = [236, 72, 168]; // warm glow from the concept
+const PANEL = BGS.flag('panel', true);
+const bx = $('cvB').getContext('2d'), tx = $('cvT').getContext('2d'), fx = $('cvF').getContext('2d');
+const place = (el, x, y, w, h) => { el.style.left = x + 'px'; el.style.top = y + 'px'; if (w != null) el.style.width = w + 'px'; if (h != null) el.style.height = h + 'px'; };
+let L = null, bgBack = null, bgFront = null;
+const TOWERS = []; for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) { if (Math.abs(i) + Math.abs(j) > 3) continue; TOWERS.push({ i: i * 1.4, j: j * 1.4, bin: Math.floor(TE.hash(i * 7 + j * 13 + 50) * 22), base: (0.15 + TE.hash(i * 3 + j * 11 + 90) * 0.85) * (1.25 - 0.18 * (Math.abs(i) + Math.abs(j))) }); }
+TOWERS.sort((a, b) => (a.i + a.j) - (b.i + b.j));
+const iso = (x, y, z) => [L.ox + (x - y) * L.u * 0.866, L.oy + (x + y) * L.u * 0.5 - z * L.u];
+function box(cx, x, y, w, z0, z1, top, left, right) {
+  const h = w / 2, P = (a, b, z) => iso(x + a, y + b, z);
+  const A = P(-h, h, z0), B = P(h, h, z0), Cc = P(h, -h, z0), A1 = P(-h, h, z1), B1 = P(h, h, z1), C1 = P(h, -h, z1), D1 = P(-h, -h, z1);
+  cx.fillStyle = left; cx.beginPath(); cx.moveTo(A[0], A[1]); cx.lineTo(B[0], B[1]); cx.lineTo(B1[0], B1[1]); cx.lineTo(A1[0], A1[1]); cx.fill();
+  cx.fillStyle = right; cx.beginPath(); cx.moveTo(B[0], B[1]); cx.lineTo(Cc[0], Cc[1]); cx.lineTo(C1[0], C1[1]); cx.lineTo(B1[0], B1[1]); cx.fill();
+  if (top) { cx.fillStyle = top; cx.beginPath(); cx.moveTo(A1[0], A1[1]); cx.lineTo(B1[0], B1[1]); cx.lineTo(C1[0], C1[1]); cx.lineTo(D1[0], D1[1]); cx.fill(); }
+  return [A, B, Cc, A1, B1, C1, D1];
+}
+function drawCity(cx, W, H, front) {
+  cx.clearRect(0, 0, W, H);
+  if (!front) {
+    if (PANEL) { const g = cx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#05080d'); g.addColorStop(0.5, '#0a1119'); g.addColorStop(1, '#101923'); cx.fillStyle = g; cx.fillRect(0, 0, W, H); }
+    for (let i = 0; i < 160; i++) { cx.fillStyle = rgba(TE.hash(i) < 0.15 ? ORANGE : C.ice, 0.25 + TE.hash(i + 4) * 0.5); cx.fillRect(TE.hash(i + 9) * W, TE.hash(i + 19) * H * 0.45, 1.3, 1.3); }
+    // grid
+    cx.lineWidth = 1; const N = 22;
+    for (let k = -N; k <= N; k++) { const a = iso(k, -N, 0), b = iso(k, N, 0), c = iso(-N, k, 0), d = iso(N, k, 0); cx.strokeStyle = rgba(C.cyan, 0.12); cx.beginPath(); cx.moveTo(a[0], a[1]); cx.lineTo(b[0], b[1]); cx.moveTo(c[0], c[1]); cx.lineTo(d[0], d[1]); cx.stroke(); }
+    // glowing roads
+    cx.globalCompositeOperation = 'lighter';
+    const roads = [[-6.5, ORANGE], [-3.5, C.cyan], [3.5, ORANGE], [6.5, C.magenta], [10, ORANGE]];
+    for (const [k, col] of roads) for (const dir of [0, 1]) {
+      const a = dir ? iso(k, -N, 0) : iso(-N, k, 0), b = dir ? iso(k, N, 0) : iso(N, k, 0);
+      for (const [lw, al] of [[9, 0.08], [4, 0.2], [1.4, 0.9]]) { cx.strokeStyle = rgba(col, al); cx.lineWidth = lw; cx.beginPath(); cx.moveTo(a[0], a[1]); cx.lineTo(b[0], b[1]); cx.stroke(); }
+    }
+    cx.globalCompositeOperation = 'source-over';
+  }
+  // low blocks with cyan windows (back half before the towers, front half after)
+  const cells = [];
+  for (let i = -12; i <= 12; i++) for (let j = -12; j <= 12; j++) {
+    if (Math.abs(i) <= 3 && Math.abs(j) <= 3) continue; if ([-6, -7, -3, -4, 3, 6, 10].includes(i) || [-6, -7, -3, -4, 3, 6, 10].includes(j)) continue;
+    if (TE.hash(i * 31 + j * 17) < 0.35) continue; const s = i + j; if (front ? s <= 0 : s > 0) continue; cells.push([i, j]);
+  }
+  cells.sort((a, b) => (a[0] + a[1]) - (b[0] + b[1]));
+  for (const [i, j] of cells) {
+    const h = 0.25 + TE.hash(i * 5 + j * 3) * 1.1, f = box(cx, i + 0.5, j + 0.5, 0.78, 0, h, '#1a2836', '#0e1822', '#0a121a');
+    cx.fillStyle = rgba(C.cyan, 0.75); const n = Math.round(h * 5);
+    for (let k = 0; k < n; k++) for (let m = 0; m < 3; m++) { if (TE.hash(i * 9 + j * 7 + k * 3 + m) < 0.45) continue; const u = 0.2 + m * 0.3, v = (k + 0.5) / n; const p = [f[0][0] + (f[1][0] - f[0][0]) * u, f[0][1] + (f[1][1] - f[0][1]) * u - v * h * L.u * 0.9]; cx.fillRect(p[0], p[1], 1.6, 1.6); }
+  }
+}
+function onLayout(W, H, portrait) {
+  L = portrait ? { ox: W * 0.58, oy: H * 0.5, u: 30, hud: { x: 20, y: 100, w: 168, h: 720 }, card: { x: 40, y: H - 270, w: W - 80, h: 220 } }
+               : { ox: W * 0.56, oy: H * 0.56, u: 34, hud: { x: 24, y: 24, w: 200, h: H - 48 }, card: { x: W - 620, y: H - 196, w: 590, h: 166 } };
+  const c = L.card, ts = c.h - 36; place($('card'), c.x, c.y, c.w, c.h); place($('tile'), c.x + 18, c.y + 18, ts, ts); place($('txt'), c.x + 36 + ts, c.y + 20, c.w - ts - 60);
+  $('idle').style.top = (c.y + c.h / 2 - 7) + 'px';
+  const mk = () => { const cv = document.createElement('canvas'); cv.width = W * TE.dpr; cv.height = H * TE.dpr; const x = cv.getContext('2d'); x.setTransform(TE.dpr, 0, 0, TE.dpr, 0, 0); return [cv, x]; };
+  const [b1, x1] = mk(), [b2, x2] = mk(); drawCity(x1, W, H, false); drawCity(x2, W, H, true); bgBack = b1; bgFront = b2;
+}
+const D = TE.setup({ land: [1600, 900], port: [900, 1600], canvases: ['cvB', 'cvT', 'cvF'], onLayout, behavior: CITY_BEHAVIOR, flags: DIM_FLAGS,
+  engine: (W, H) => ({ center: [W / 2, H / 2], kickRadius: 600, kickStrength: 200, maxElements: 40, ghostSpacingMs: 160, echoMs: 900, phaseSpeedRef: 300 }) });
+const hT = TOWERS.map((t, k) => D.registerElement('tower' + k, { mode: 'trail+phase', params: { phase: 'value', speedRef: 300 } }));
+const art = BGS.bindArt($('tile'));
+let hist = new Float32Array(90), histB = new Float32Array(90), histAt = 0, wav = 0, beamT = 0;
+TE.frame((dt) => {
+  if (!L) return; const W = TE.W, H = TE.H, dpr = TE.dpr;
+  D.update(dt);
+  const B = D.getBehavior(), mo = D.getMotion(), pulse = D.getPulse(), spec = D.getSpectrum(), sp = TE.speed;
+  let level = 0; for (let i = 0; i < spec.length; i++) level += spec[i]; level /= spec.length;
+  const bass = (spec[0] + spec[1] + spec[2] + spec[3]) / 4, treble = TE.specAt(spec, 0.8);
+  const hs = TOWERS.map((t) => (t.base * 3.2 + (0.25 + 0.75 * TE.specAt(spec, t.bin / 31)) * 5.5 * t.base * 1.4 * B.gain * (0.25 + 0.75 * mo)) * (1 + pulse * 0.08));
+  TOWERS.forEach((t, k) => D.set(hT[k], t.i, t.j, hs[k] * 20)); D.commit();
+  bx.setTransform(dpr, 0, 0, dpr, 0, 0); bx.clearRect(0, 0, W, H); bx.drawImage(bgBack, 0, 0, W, H);
+  // road pulse
+  if (pulse > 0.05) { bx.globalCompositeOperation = 'lighter'; bx.globalAlpha = pulse * 0.35 * B.roads; bx.drawImage(TE.soft(ORANGE), L.ox - 500, L.oy - 220, 1000, 440); bx.globalAlpha = 1; bx.globalCompositeOperation = 'source-over'; }
+  // ---- towers ----
+  tx.setTransform(dpr, 0, 0, dpr, 0, 0); tx.clearRect(0, 0, W, H);
+  const SEG = 0.42;
+  TOWERS.forEach((t, k) => {
+    const h = hs[k], n = Math.max(1, Math.floor(h / SEG)), w = 0.56;
+    box(tx, t.i, t.j, w + 0.12, 0, 0.6, '#16202c', '#0c141c', '#081018');
+    for (let s = 0; s < n; s++) {
+      const f = s / Math.max(1, n - 1), col = f < 0.5 ? TE.mix(C.magenta, PINK, f * 2) : TE.mix(PINK, ORANGE, (f - 0.5) * 2), hot = s === n - 1;
+      box(tx, t.i, t.j, w, 0.6 + s * SEG, 0.6 + s * SEG + SEG * 0.78, rgba(TE.mix(col, AMBER, 0.35), hot ? 1 : 0.95), rgba(col, 0.95), rgba(TE.mix(col, C.ink, 0.3), 0.95));
+    }
+    // 4D: hollow glass top at the recent peak height
+    const g = D.ghosts(hT[k]); let peak = 0; for (let o = 0; o < g.length; o += 4) peak = Math.max(peak, g[o + 2] / 20 * Math.min(1, g[o + 3] * 2.5 * B.echo));
+    const top = 0.6 + n * SEG;
+    if (peak > h + 0.3) { const f = box({ set fillStyle(v) {}, beginPath() {}, moveTo() {}, lineTo() {}, fill() {} }, t.i, t.j, w, top, 0.6 + peak, true, '', '');
+      tx.strokeStyle = rgba(C.ice, 0.45); tx.lineWidth = 1; tx.beginPath(); for (const [a, b] of [[0, 3], [1, 4], [2, 5], [3, 4], [4, 5], [5, 6], [6, 3]]) { tx.moveTo(f[a][0], f[a][1]); tx.lineTo(f[b][0], f[b][1]); } tx.stroke(); }
+    // 6D phase glow at the top
+    const ph = D.phase(hT[k]); const p = iso(t.i, t.j, top);
+    if (ph.a > 0.03) { tx.globalCompositeOperation = 'lighter'; tx.globalAlpha = Math.min(1, ph.a); tx.drawImage(TE.soft([ph.r * 255, ph.g * 255, ph.b * 255]), p[0] - 26, p[1] - 26, 52, 52); tx.globalAlpha = 1; tx.globalCompositeOperation = 'source-over'; }
+  });
+  tx.drawImage(bgFront, 0, 0, W, H);
+  // searchlights
+  beamT += dt / 1000 * (0.15 + 0.3 * level) * mo * sp;
+  tx.globalCompositeOperation = 'lighter';
+  [[-1.4, 2.8, -2.15], [1.4, -1.4, -1.3], [2.8, 1.4, -0.8]].forEach(([i, j, a0], k) => {
+    const p = iso(i, j, 0.8), ang = a0 + Math.sin(beamT * (0.7 + k * 0.3) + k) * 0.22, len = Math.max(W, H) * 0.7, spread = 0.06;
+    const g = tx.createLinearGradient(p[0], p[1], p[0] + Math.cos(ang) * len, p[1] + Math.sin(ang) * len); g.addColorStop(0, `rgba(255,255,255,${(0.32 + 0.3 * pulse) * B.beams * (0.4 + 0.6 * mo)})`); g.addColorStop(1, 'rgba(255,255,255,0)');
+    tx.fillStyle = g; tx.beginPath(); tx.moveTo(p[0], p[1]); tx.lineTo(p[0] + Math.cos(ang - spread) * len, p[1] + Math.sin(ang - spread) * len); tx.lineTo(p[0] + Math.cos(ang + spread) * len, p[1] + Math.sin(ang + spread) * len); tx.fill();
+    tx.drawImage(TE.glow(C.white), p[0] - 9, p[1] - 9, 18, 18);
+  });
+  tx.globalCompositeOperation = 'source-over';
+  // ---- HUD column ----
+  fx.setTransform(dpr, 0, 0, dpr, 0, 0); fx.clearRect(0, 0, W, H);
+  const U = L.hud; fx.beginPath(); TE.rr(fx, U.x, U.y, U.w, U.h, 12); fx.fillStyle = 'rgba(16,25,35,.72)'; fx.fill(); fx.strokeStyle = 'rgba(53,200,255,.55)'; fx.lineWidth = 1.5; fx.stroke();
+  const sec = (U.h - 24) / 6, ix = U.x + 12, iw = U.w - 24; histAt += dt; if (histAt > 50) { histAt = 0; hist.copyWithin(0, 1); hist[hist.length - 1] = level; histB.copyWithin(0, 1); histB[histB.length - 1] = bass; }
+  wav += dt / 1000 * 9 * sp * Math.max(0.05, mo);
+  for (let s = 0; s < 6; s++) {
+    const y = U.y + 12 + s * sec, h = sec - 10, my = y + h / 2;
+    fx.beginPath(); TE.rr(fx, ix, y, iw, h, 6); fx.strokeStyle = 'rgba(53,200,255,.22)'; fx.lineWidth = 1; fx.stroke();
+    if (s === 0) { fx.strokeStyle = rgba(C.cyan, 0.95); fx.lineWidth = 1.4; fx.beginPath(); for (let x = 0; x <= iw - 12; x += 2) { const f = x / (iw - 12), env = Math.sin(f * Math.PI), v = TE.specAt(spec, (f * 3) % 1) * env * (h * 0.42) * B.hud; fx.lineTo(ix + 6 + x, my + Math.sin(x * 0.55 + wav * 3) * v); } fx.stroke(); }
+    if (s === 1) { const n = 18, bw = (iw - 12) / n; for (let k = 0; k < n; k++) { const v = TE.specAt(spec, k / (n - 1)), bh = 4 + v * (h - 12) * B.hud; fx.fillStyle = rgba(k % 3 ? ORANGE : PINK, 0.9); fx.fillRect(ix + 6 + k * bw + 1, y + h - 6 - bh, bw - 2, bh); } }
+    if (s === 2 || s === 3) { const r = Math.min(h, iw) * 0.38, cx = ix + iw / 2, v = s === 2 ? bass : treble, col = s === 2 ? C.cyan : ORANGE;
+      fx.strokeStyle = rgba(col, 0.25); fx.lineWidth = 6; fx.beginPath(); fx.arc(cx, my, r, 0, TAU); fx.stroke();
+      fx.strokeStyle = rgba(col, 0.95); fx.beginPath(); fx.arc(cx, my, r, -Math.PI / 2, -Math.PI / 2 + TAU * Math.min(1, v * 1.1)); fx.stroke();
+      fx.lineWidth = 1; fx.strokeStyle = rgba(col, 0.5); fx.beginPath(); fx.arc(cx, my, r * 0.6, 0, TAU); fx.stroke();
+      const a = wav * 0.4 * (s === 2 ? 1 : -1); fx.beginPath(); fx.moveTo(cx, my); fx.lineTo(cx + Math.cos(a) * r * 0.6, my + Math.sin(a) * r * 0.6); fx.stroke();
+      fx.fillStyle = rgba(col, 0.95); fx.font = '600 13px Orbitron, Inter'; fx.textAlign = 'center'; fx.fillText(String(Math.round(v * 100)).padStart(2, '0'), cx, my + 5); }
+    if (s >= 4) { const arr = s === 4 ? histB : hist, col = s === 4 ? ORANGE : C.cyan; fx.beginPath(); fx.moveTo(ix + 6, y + h - 6);
+      for (let k = 0; k < arr.length; k++) fx.lineTo(ix + 6 + k / (arr.length - 1) * (iw - 12), y + h - 6 - Math.min(1, arr[k] * 1.3) * (h - 16));
+      fx.lineTo(ix + iw - 6, y + h - 6); fx.closePath(); const g = fx.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, rgba(col, 0.55)); g.addColorStop(1, rgba(col, 0.05)); fx.fillStyle = g; fx.fill(); }
+  }
+});
+BGS.bindProgress({ scale: $('sc'), cur: $('cur'), dur: $('dur') });
+BGS.on('track', (t, p, { first }) => { if (!t) return;
+  BGS.swap($('np'), () => { TE.fitTitle($('title'), t.title, { lines: 2, min: 0.55 }); TE.fitTitle($('artist'), t.artist || '', { lines: 1, min: 0.7 }); $('badge').textContent = BGS.sourceLabel(t); }, { first, inMs: 900 }); });
+BGS.start();
+</script></body></html>

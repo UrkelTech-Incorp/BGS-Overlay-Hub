@@ -1,0 +1,132 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>BGS Overlay · Echo Sunset</title>
+<link rel="stylesheet" href="/lib/base.css"><link rel="stylesheet" href="/lib/time-echo.css"><link rel="stylesheet" href="/lib/echo-scenes.css">
+<style>
+/* 35. ECHO SUNSET: an open-air stage at dusk (orange left, magenta right), five silhouetted dancers who DANCE TO THE
+   LIVE FFT (recorded mocap, public/lib/echo-dance.js), the two on the left trailing dark motion-smear echoes, a
+   spotlight cone, smoke and the crowd. ?panel=0 drops sky / stage / crowd for a transparent scene. */
+#cvB{z-index:1}#cvF{z-index:2}
+.tile{border-radius:10px;box-shadow:0 0 0 1.5px rgba(255,255,255,.35),0 10px 30px rgba(0,0,0,.5)}
+.txt{text-align:right}
+.lab{color:rgba(255,255,255,.75);text-shadow:0 0 10px rgba(180,62,173,.8)}
+.title{font:400 72px/1 'Bebas Neue',Rajdhani,Inter;letter-spacing:.04em;color:#fff;text-shadow:0 0 18px rgba(255,255,255,.55),0 0 34px rgba(180,62,173,.75);margin-top:8px}
+.artist{font:600 20px/1.3 Rajdhani,Inter;letter-spacing:.34em;text-transform:uppercase;color:rgba(255,255,255,.85);margin-top:4px}
+.tm{margin-top:12px}.bar i{background:linear-gradient(90deg,#B43EAD,#fff);box-shadow:0 0 10px #B43EAD}
+</style></head><body>
+<div id="dimdbg"></div>
+<div id="stage" data-w="1600" data-h="900"><div class="root paused-dim">
+ <canvas id="cvB" class="te-cv"></canvas><canvas id="cvF" class="te-cv"></canvas>
+ <div class="np" id="np"><div class="tile" id="tile"><img alt=""></div>
+  <div class="txt" id="txt"><div class="lab">TIME ECHO &nbsp;·&nbsp; NOW PLAYING &nbsp;·&nbsp; <span id="badge" class="badge"></span></div><div class="title mq-box" id="title"></div><div class="artist mq-box" id="artist"></div>
+   <div class="tm"><span id="cur"></span><div class="bar"><i id="sc"></i></div><span id="dur"></span></div></div></div>
+ <div class="te-idle" id="idle">NO MUSIC PLAYING</div>
+</div></div>
+<script src="/lib/hub.js"></script><script src="/lib/bgs-dimension-engine.js"></script><script src="/lib/time-echo.js"></script><script src="/lib/echo-dance.js"></script><script>
+/* 35. ECHO SUNSET — dimension engine (4D / 5D / 6D), ?d4=0 ?d5=0 ?d6=0, ?layout=portrait|landscape, ?panel=0
+   DANCE          each silhouette plays recorded mocap through EchoDance: loudness sets how much they dance (silence
+                  = they settle to a standing pose), hub tempo sets the speed, bass = knee bounce + hops/turns on kicks,
+                  mids = arm swings, treble = hand flicks. The left pair dance in sync, the right pair are salsa partners.
+   4D TIME ECHO   the dancers' real past poses (engine ghost alphas) drawn as dark motion smears
+   5D AWARENESS   behaviour table (spotlight, smoke, crowd, smear strength)
+   6D PHASE LIGHT a rim light on each dancer by how fast they move */
+const DIM_FLAGS = { enable4D: true, enable5D: true, enable6D: true };
+const SUNSET_BEHAVIOR = {
+  intro:     { spot: 0.7, smoke: 0.7, crowd: 0.5, echo: 0.7 },
+  groove:    { spot: 1.0, smoke: 1.0, crowd: 1.0, echo: 1.0 },
+  build:     { spot: 1.15, smoke: 1.1, crowd: 1.2, echo: 1.2 },
+  drop:      { spot: 1.4, smoke: 1.3, crowd: 1.6, echo: 1.4 },
+  breakdown: { spot: 0.7, smoke: 0.8, crowd: 0.6, echo: 0.8 },
+  outro:     { spot: 0.6, smoke: 0.7, crowd: 0.5, echo: 0.7 },
+  idle:      { spot: 0.45, smoke: 0.3, crowd: 0.1, echo: 0 }
+};
+BGS.pageTheme = 'aurasonic';
+const $ = BGS.$, TE = TimeEcho, ED = EchoDance, C = TE.C, TAU = TE.TAU, rgba = TE.rgba;
+const SUN = [255, 132, 48], GLOW = [255, 176, 96]; // the concept's sunset orange
+const PANEL = BGS.flag('panel', true);
+const bx = $('cvB').getContext('2d'), fx = $('cvF').getContext('2d');
+const place = (el, x, y, w, h) => { el.style.left = x + 'px'; el.style.top = y + 'px'; if (w != null) el.style.width = w + 'px'; if (h != null) el.style.height = h + 'px'; };
+let L = null, sky = null;
+const SPOTS = [0.12, 0.25, 0.47, 0.69, 0.8];
+function onLayout(W, H, portrait) {
+  L = portrait ? { fy: 1270, s: 0.22, xs: [0.11, 0.3, 0.5, 0.7, 0.89].map((f) => f * W), txt: { x: 40, y: 90, w: W - 80 }, ts: 130, edge: 1345 }
+               : { fy: 700, s: 0.2, xs: SPOTS.map((f) => f * W), txt: { x: W - 700, y: 54, w: 640 }, ts: 124, edge: 752 };
+  const T = L.txt; place($('tile'), T.x + T.w - L.ts, T.y, L.ts, L.ts); place($('txt'), T.x, T.y + L.ts + 16, T.w);
+  $('idle').style.top = (T.y + 40) + 'px';
+  sky = document.createElement('canvas'); sky.width = W * TE.dpr; sky.height = H * TE.dpr; const x = sky.getContext('2d'); x.setTransform(TE.dpr, 0, 0, TE.dpr, 0, 0);
+  if (!PANEL) return;
+  const hy = L.fy - 40;
+  let g = x.createLinearGradient(0, 0, 0, hy); g.addColorStop(0, '#0d0c1a'); g.addColorStop(0.55, rgba(TE.mix(C.ink, C.violet, 0.32), 1)); g.addColorStop(1, rgba(TE.mix(C.ink, C.magenta, 0.42), 1)); x.fillStyle = g; x.fillRect(0, 0, W, H);
+  x.globalCompositeOperation = 'lighter';
+  for (const [cx, col, a, r] of [[0.05, SUN, 0.95, 0.75], [0.3, GLOW, 0.35, 0.45], [0.95, C.magenta, 0.9, 0.7], [0.62, C.violet, 0.5, 0.5]]) { x.globalAlpha = a; x.drawImage(TE.soft(col), cx * W - r * W, hy - r * W * 0.55, r * W * 2, r * W * 1.1); }
+  x.globalAlpha = 1; x.globalCompositeOperation = 'source-over';
+  for (let i = 0; i < 9; i++) { x.globalAlpha = 0.35; x.drawImage(TE.soft([20, 14, 30]), TE.hash(i) * W - 300, TE.hash(i + 5) * hy * 0.6 - 60, 600 + TE.hash(i + 9) * 400, 90); } x.globalAlpha = 1;
+  // tree line + far rigging
+  x.fillStyle = '#0d0812'; x.beginPath(); x.moveTo(0, L.fy);
+  for (let px = 0; px <= W; px += 14) x.lineTo(px, hy - 18 - 40 * Math.abs(Math.sin(px * 0.011) * Math.sin(px * 0.023 + 1)) - 14 * TE.hash(px));
+  x.lineTo(W, L.fy); x.fill();
+  // stage floor with sky reflection
+  g = x.createLinearGradient(0, L.fy - 10, 0, L.edge); g.addColorStop(0, '#2c1a33'); g.addColorStop(1, '#120a16'); x.fillStyle = g; x.fillRect(0, L.fy - 10, W, L.edge - L.fy + 10);
+  x.globalCompositeOperation = 'lighter'; x.globalAlpha = 0.35; x.drawImage(TE.soft(SUN), -W * 0.2, L.fy - 30, W * 0.7, 90); x.drawImage(TE.soft(C.magenta), W * 0.55, L.fy - 30, W * 0.6, 90); x.globalAlpha = 1; x.globalCompositeOperation = 'source-over';
+  x.fillStyle = '#07040a'; x.fillRect(0, L.edge, W, H - L.edge);
+  x.strokeStyle = 'rgba(255,190,140,.25)'; x.lineWidth = 1.5; x.beginPath(); x.moveTo(0, L.edge); x.lineTo(W, L.edge); x.stroke();
+  for (let i = 0; i < 7; i++) { const px = (0.06 + i * 0.15) * W; x.fillStyle = '#0a060d'; x.fillRect(px, L.edge - 16, 46, 16); }
+}
+const D = TE.setup({ land: [1600, 900], port: [900, 1600], canvases: ['cvB', 'cvF'], onLayout, behavior: SUNSET_BEHAVIOR, flags: DIM_FLAGS,
+  engine: (W, H) => ({ center: [W / 2, H / 2], kickRadius: 600, kickStrength: 200, maxElements: 8, ghostSpacingMs: 70, echoMs: 900, phaseSpeedRef: 260 }) });
+const R = TE.REDUCED ? 0 : 1;
+const dancers = [
+  ED.dancer({ clips: ['groove', 'bounce', 'patch'], yaw: 0.5, seed: 1, hop: R, bounce: 1.1 }), ED.dancer({ clips: ['groove', 'bounce', 'patch'], yaw: 0.5, seed: 1, hop: R, bounce: 1.1 }),
+  ED.dancer({ clips: ['whirl', 'lambada', 'twist'], yaw: -0.2, seed: 7, hop: R, arms: 1.3 }),
+  ED.dancer({ clips: ['salsa1', 'salsa2', 'salsa3'], dancer: 0, yaw: 0.3, seed: 3, hop: R * 0.5 }), ED.dancer({ clips: ['salsa1', 'salsa2', 'salsa3'], dancer: 1, yaw: 0.3, seed: 3, hop: R * 0.5 })];
+window.__dancers = dancers;
+const hD = dancers.map((d, k) => D.registerElement('dancer' + k, { mode: 'trail+phase', params: { phase: 'value', speedRef: 260 } }));
+ED.load().then(() => dancers.forEach((d) => d.setSong(BGS.track ? BGS.track.key || BGS.track.title : '')));
+D.onKick((s) => dancers.forEach((d) => d.kick(s)));
+BGS.bindArt($('tile'));
+const smoke = Array.from({ length: 14 }, (_, i) => ({ x: TE.hash(i + 70), y: TE.hash(i + 90), r: 120 + TE.hash(i + 110) * 160, v: (TE.hash(i + 130) - 0.5) * 0.02, c: i % 3 }));
+const P2 = new Float32Array(52);
+TE.frame((dt) => {
+  if (!L) return; const W = TE.W, H = TE.H, dpr = TE.dpr, s = L.s;
+  D.update(dt);
+  const B = D.getBehavior(), mo = D.getMotion(), pulse = D.getPulse(), a = ED.audio(D, BGS), sp = TE.speed * (TE.REDUCED ? 0.6 : 1);
+  dancers.forEach((d, k) => { d.update(dt, a, sp); const p = d.pose2d(L.xs[k], L.fy, s, P2); D.set(hD[k], p[0], p[1], d.drive * 100); });
+  D.commit();
+  bx.setTransform(dpr, 0, 0, dpr, 0, 0); bx.clearRect(0, 0, W, H); bx.drawImage(sky, 0, 0, W, H);
+  // spotlight cone onto the centre dancer
+  const sx = L.xs[2], top = TE.portrait ? [W * 0.75, -40] : [W * 0.62, -40], sa = (0.2 + 0.18 * pulse) * B.spot;
+  bx.globalCompositeOperation = 'lighter';
+  let g = bx.createLinearGradient(top[0], top[1], sx, L.fy); g.addColorStop(0, `rgba(255,244,230,${sa * 1.4})`); g.addColorStop(1, `rgba(255,244,230,${sa * 0.5})`);
+  bx.fillStyle = g; bx.beginPath(); bx.moveTo(top[0] - 14, top[1]); bx.lineTo(top[0] + 14, top[1]); bx.lineTo(sx + W * 0.09, L.fy); bx.lineTo(sx - W * 0.07, L.fy); bx.fill();
+  bx.globalAlpha = Math.min(1, sa * 2.6); bx.drawImage(TE.soft([255, 236, 210]), sx - W * 0.11, L.fy - 22, W * 0.22, 44); bx.globalAlpha = 1;
+  // smoke (drifts, swells with the bass)
+  if (PANEL || true) for (const m of smoke) {
+    m.x += m.v * dt / 1000 * (0.3 + mo) * sp; if (m.x > 1.15) m.x = -0.15; if (m.x < -0.15) m.x = 1.15;
+    const col = m.c === 0 ? SUN : m.c === 1 ? C.magenta : [200, 190, 210], r = m.r * (1 + a.bass * 0.25 * mo);
+    bx.globalAlpha = (PANEL ? 0.1 : 0.05) * B.smoke * (0.6 + 0.4 * mo); bx.drawImage(TE.soft(col), m.x * W - r, L.fy - 60 - m.y * 120 - r * 0.4, r * 2, r * 0.8);
+  }
+  bx.globalAlpha = 1; bx.globalCompositeOperation = 'source-over';
+  // 4D: dark motion smears (stronger on the left pair, like the concept)
+  dancers.forEach((d, k) => {
+    const gh = D.ghosts(hD[k]), ng = gh.length / 4, str = k < 2 ? 1 : 0.45;
+    for (let j = ng - 1; j >= 0; j--) {
+      const al = gh[j * 4 + 3] * B.echo * str; if (al < 0.01) continue;
+      const p = d.ghostAt((j + 1) * 70, L.xs[k] - (j + 1) * 9 * d.drive * (k < 2 ? 1 : 0.4), L.fy, s); if (!p) continue;
+      bx.fillStyle = bx.strokeStyle = `rgba(14,8,18,${Math.min(0.85, al * 1.6)})`; ED.silhouette(bx, p, s, j * 1.5);
+    }
+  });
+  // dancers: warm / magenta rim light (6D: brighter when moving fast), then the black silhouette
+  dancers.forEach((d, k) => {
+    const p = d.pose2d(L.xs[k], L.fy, s, P2), f = L.xs[k] / W, rim = TE.mix(SUN, C.magenta, f), ph = D.phase(hD[k]);
+    bx.fillStyle = bx.strokeStyle = rgba(rim, (PANEL ? 0.35 : 0.8) + Math.min(0.4, ph.a * 0.6)); ED.silhouette(bx, p, s, PANEL ? 1.6 : 2.4);
+    bx.fillStyle = bx.strokeStyle = '#08050b'; ED.silhouette(bx, p, s, 0);
+  });
+  // crowd heads bob with the bass
+  fx.setTransform(dpr, 0, 0, dpr, 0, 0); fx.clearRect(0, 0, W, H);
+  if (PANEL) { fx.fillStyle = '#030205'; const n = Math.round(W / 46);
+    for (let i = 0; i < n; i++) { const x = (i + 0.3 * TE.hash(i)) * 46, bob = a.bass * 10 * B.crowd * mo * (0.5 + TE.hash(i + 3)) * Math.abs(Math.sin(a.beatPhase * Math.PI + i)), y = H - 30 - TE.hash(i + 7) * 36 - bob;
+      fx.beginPath(); fx.ellipse(x, y, 15, 19, 0, 0, TAU); fx.fill(); fx.beginPath(); fx.ellipse(x, y + 52, 34, 34, 0, 0, TAU); fx.fill(); } }
+});
+BGS.bindProgress({ scale: $('sc'), cur: $('cur'), dur: $('dur') });
+BGS.on('track', (t, p, { first }) => { if (!t) return; dancers.forEach((d) => d.setSong(t.key || t.title));
+  BGS.swap($('np'), () => { TE.fitTitle($('title'), t.title, { lines: 2, min: 0.5 }); TE.fitTitle($('artist'), t.artist || '', { lines: 1, min: 0.7 }); $('badge').textContent = BGS.sourceLabel(t); }, { first, inMs: 900 }); });
+BGS.start();
+</script></body></html>

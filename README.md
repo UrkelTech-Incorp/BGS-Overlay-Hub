@@ -2,7 +2,7 @@
 **BGS || Aurasonic || Visual Core** · Blu-BGS Studios
 
 Your own "now playing" overlays for OBS, replacing the third-party music.omegadev.xyz one.
-32 styles (the original 15, the 13-style **Depth pack** of 3D overlays and the 4-style **Time Echo pack**), all transparent, all reading the same live song info. The song can come from:
+38 styles (the original 15, the 13-style **Depth pack** of 3D overlays, the 4-style **Time Echo pack** and the 6-style **Time Echo II** scenes), all transparent, all reading the same live song info. The song can come from:
 
 | # | Source | How it works |
 |---|--------|--------------|
@@ -119,6 +119,25 @@ Options for these four:
 **Titles (v1.4.1):** the card, burst and vinyl fit the title instead of scrolling it: one line at the design size, else a smaller size (down to a readable minimum), else two balanced lines (shrunk if needed). Only a genuinely long title uses a marquee, and that marquee starts at the beginning of the title, holds there for 3.5 s, glides to the end, holds 2 s and fades back to the start (it never scrolls backwards). The vinyl's landscape text column is wider now (the stage is 1560 × 560), so normal titles fit on one line. The waveform ticker is still a deliberate looping marquee: after every new song it starts with the artist at the left edge and holds for 4 s before it glides off.
 
 Previews: `previews/time-echo/contact-sheet.png` and `previews/time-echo/<style>-<groove|drop|paused|portrait>.png`, frame times in `previews/time-echo/frame-times.json` (`python3 tools/shoot_time_echo.py` rebuilds them).
+
+### Time Echo II: 6 scenes with dancers that dance to the music (new in v1.5.0)
+
+Built from Tevin's third batch of "Time Echo" concept images, on the same dimension engine. Every one shows the live cover, title, artist and progress (titles shrink, wrap or scroll from the start instead of being cut off) and goes near-still with **NO MUSIC PLAYING** when nothing plays.
+
+| # | Style | What it looks like | OBS URL | OBS size (16:9) | 9:16 size |
+|---|---|---|---|---|---|
+| 33 | Echo Stage | The cover in the centre with nested cyan-to-violet frames behind it, light trails carrying blurred, stretched copies of the cover off both sides, a dotted waveform skyline, the title below and ripple rings on a reflective floor | `/overlay/echostage` | 1280 × 720 | 720 × 1280 |
+| 34 | Echo City | Isometric night city with glowing roads; the central towers are a 3D equalizer of stacked segments (warm tops, magenta bases) with hollow glass tops at their recent peaks, searchlights, a HUD column (waveform, bars, two gauges, level charts) and a glass song card | `/overlay/echocity` | 1600 × 900 | 900 × 1600 |
+| 35 | Echo Sunset | An open-air stage at dusk (orange left, magenta right): five silhouettes dance to the music, the left pair in sync with dark motion-smear echoes, salsa partners on the right, spotlight, smoke and the crowd bobbing to the bass; title in the corner | `/overlay/echosunset` | 1600 × 900 | 900 × 1600 |
+| 36 | Echo Hologram | A cyan hologram dancer on a big ring platform, dancing to the music with three afterimages, light beams, orbit rings and a floating panel with the live cover and glowing spheres (a new style; 20 Hologram Dancer is unchanged) | `/overlay/echoholo` | 1200 × 760 | 760 × 1240 |
+| 37 | Echo Line Dancer | A glowing warm line-art dancer with ghost copies, sparks bursting at the feet on kicks and a floor reflection; cyan AUDIO VISUALIZER panel with waveform, bars, cover, title, tempo and progress | `/overlay/echoline` | 1280 × 760 | 760 × 1280 |
+| 38 | Echo Lightning | Two figures made of gold lightning, one leaping and one dancing, with branches crackling off the limbs on the treble and lingering "time lapse" echoes; small TRACK // TIME ECHO panel | `/overlay/echolight` | 1400 × 760 | 760 × 1280 |
+
+**How the dancers move (35-38):** they play the same recorded motion capture as Neon Suit and Electric Duo (`public/mocap/clips.json`), but the live FFT drives it (`public/lib/echo-dance.js`): loudness decides how much they dance (silence = they ease into a standing pose and stop), the tempo sets how fast the moves play, bass gives a knee bounce on every beat plus hops and turns on kicks, mids swing the arms, and treble flicks the wrists and head (plus sparks, glints or lightning branches). They change dance every 16 beats and on every new song. The echo trails redraw the dancers' real poses from a moment ago.
+
+Options: the same as the Time Echo pack (`layout`, `d4/d5/d6`, `debug`, `quality`, `dpr`, `scale`, `pos`, `speed`, `pause`, `badge`, `motion=reduced`). `panel=0` makes Echo City and Echo Sunset transparent (no sky / ground). Echo City, Echo Sunset, Echo Line Dancer and Echo Lightning keep the warm orange / gold glow of the concept art on purpose; their panels and text use the brand colours.
+
+Previews: `previews/time-echo-2/contact-sheet.png`, the frames on black in `previews/time-echo-2/black/` (including `<style>-poses.png` strips showing the dancers mid-dance), frame times in `previews/time-echo-2/frame-times.json` (`python3 tools/shoot_time_echo2.py` rebuilds them).
 
 ### Options you can add to any overlay URL
 Add `?` for the first option and `&` between more:
@@ -252,6 +271,7 @@ npm run demo       # sample songs, no Windows needed
 tools/verify-csharp-dsp.sh                          # needs Mono (mcs): compiles windows/pc-audio.cs as C# 5 and checks its FFT/bins/AGC/beat output against src/audio/pcdsp.js
 node tools/feed-audio.js 7788 groove:30 [pc-audio]    # synthetic feeder: pretends to be the phone, or the PC audio source with the 3rd argument
 python3 tools/shoot.py && python3 tools/post_shots.py   # regenerate screenshots (needs Playwright + Chrome)
+python3 tools/shoot_time_echo2.py                     # Time Echo II previews (33-38), black composites, pose strips, contact sheet
 python3 tools/shoot_time_echo.py                      # Time Echo pack previews + frame times + contact sheet in previews/time-echo/
 python3 tools/shoot_1080p.py                          # regenerate previews/1080p/*.png (1920x1080, transparent) + previews/new-styles-contact-sheet.png
 python3 tools/make_sample_covers.py                   # re-draw the SAMPLE covers + BGS placeholder in public/samples/
@@ -262,7 +282,7 @@ Layout: `src/` hub (Node, only dependency `ws`), `windows/smtc.ps1` Windows medi
 
 **Honesty note:** the 3D dancers and the 13 Depth-pack styles were rendered and checked here with a software GPU (SwiftShader) in headless Chrome, not on a real graphics card or inside OBS. They are built for 60 fps on a mid-range PC (3 dancers, a few hundred draw calls, bloom at ≤1.5× pixel ratio). If OBS stutters, add `dpr=1&bloom=0.5`. The Windows-media reader (`windows/smtc.ps1`), the PC audio helper (`windows/pc-audio.ps1` / `.cs`) and the Windows batch scripts could only be tested here without a real Windows PC. For PC audio the DSP is verified (C# compiled and run under Mono against the JS reference) and the hub side is tested with a simulated helper, but the real WASAPI loopback capture needs a first run on your PC. The "Spotify" and "Last.fm" steps were tested against mocked servers only. Use the **Send a sample song** button first to confirm OBS is wired, then check each source's status dot on the settings page.
 
-Style credits: Paint Splash, Neon Waveform, Liquid Drip, Hex Tunnel, Warp Burst, Neon Suit and Electric Duo are inspired by the reference images Tee supplied (see `refs/`). Neon Suit is from pin.it/6VRgFpmWa (a video, saved as `refs/pin-6.mp4`: LED fedora / suit performer with orange backup dancers). Electric Duo is from pin.it/3wHv3CtnK (a video, saved as `refs/pin-7.mp4`: two neon cowboy-hat dancers holding hands). Depth pack: Fiber Vortex is inspired by pin.it/2b4tvfDaX (`refs/pin-4.jpg`, the light-string funnel) and Ember Smoke by pin.it/6mYZR87bO (`refs/pin-2.jpg`, the rainbow smoke off a match); Hologram Dancer and Shadow Dance take the real-dancer idea from the two dancer videos. The other ten are new designs in the same neon, video-like spirit. Time Echo pack: Time Echo Card, Echo Waveform Ticker, Echo Radial Burst and Echo Vinyl are based on Tee's "Time Echo" concept art. Fonts: Inter, Michroma, JetBrains Mono, Orbitron, Rajdhani, Bebas Neue (open fonts under the SIL Open Font License, bundled).
+Style credits: Paint Splash, Neon Waveform, Liquid Drip, Hex Tunnel, Warp Burst, Neon Suit and Electric Duo are inspired by the reference images Tee supplied (see `refs/`). Neon Suit is from pin.it/6VRgFpmWa (a video, saved as `refs/pin-6.mp4`: LED fedora / suit performer with orange backup dancers). Electric Duo is from pin.it/3wHv3CtnK (a video, saved as `refs/pin-7.mp4`: two neon cowboy-hat dancers holding hands). Depth pack: Fiber Vortex is inspired by pin.it/2b4tvfDaX (`refs/pin-4.jpg`, the light-string funnel) and Ember Smoke by pin.it/6mYZR87bO (`refs/pin-2.jpg`, the rainbow smoke off a match); Hologram Dancer and Shadow Dance take the real-dancer idea from the two dancer videos. The other ten are new designs in the same neon, video-like spirit. Time Echo pack: Time Echo Card, Echo Waveform Ticker, Echo Radial Burst and Echo Vinyl are based on Tee's "Time Echo" concept art, and Time Echo II (33-38) on his third batch of Time Echo concept images; its dancers reuse the CMU motion capture. Fonts: Inter, Michroma, JetBrains Mono, Orbitron, Rajdhani, Bebas Neue (open fonts under the SIL Open Font License, bundled).
 
 ### 3D model and motion-capture credits
 - **Dancer model:** "Business Man" by **Quaternius**, public domain **CC0 1.0** (https://poly.pizza/m/JFrLIKqvCH, file `public/models/business-man.glb`, unmodified). The hats, belt, buckle, soles, cuffs and lapel strips are generated in code.
