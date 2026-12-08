@@ -71,10 +71,23 @@ const P2 = [new Float32Array(52), new Float32Array(52)];
 /** two humans made of light (EchoBody: real body shape, lit from inside, rim light, anatomy + hair lines), with crackling
     bolts running along the body outline and branches off the limbs */
 const LOOKS = [{ build: 'male', hair: 'short', feet: 'bare' }, { build: 'female', hair: 'long', feet: 'bare' }];
+// bodies of light: solid gold form shaded toward the key light (so it has volume), hair brighter, then lightning through it
+const LIGHT = { alpha: 0.86, mats: { skin: rgba([255, 186, 56], 1), hair: rgba([255, 234, 170], 1) }, hl: [rgba([255, 255, 235], 0.6), rgba([255, 255, 255], 0.25)],
+  shadow: [rgba([110, 40, 0], 0.7), rgba([150, 70, 0], 0.32)], edge: rgba([120, 50, 0], 0.35) };
+const LGHOST = { ...LIGHT, alpha: 0.42, edge: null };
+/** lightning that forms the body: strands running along every limb / the torso, plus crackle along the outline */
+function strands(F, rnd, disp) {
+  const path = new Path2D(), pc = { moveTo: (x, y) => path.moveTo(x, y), lineTo: (x, y) => path.lineTo(x, y) };
+  for (const it of F.items) { if (it.minor) continue;
+    if (it.cyl) { const [ax, ay, bx2, by, w] = it.cyl, l = Math.hypot(bx2 - ax, by - ay) || 1, nx = -(by - ay) / l, ny = (bx2 - ax) / l;
+      for (let k = 0; k < 2; k++) { const o0 = (rnd() - 0.5) * 1.3, o1 = (rnd() - 0.5) * 1.3; path.moveTo(ax + nx * w * o0, ay + ny * w * o0); ED.bolt(pc, ax + nx * w * o0, ay + ny * w * o0, bx2 + nx * w * o1, by + ny * w * o1, w * 1.5 + disp * 12, rnd, 5); } }
+    else { const [cx0, cy0] = it.c, R = it.R; for (let k = 0; k < 3; k++) { const a0 = rnd() * TAU, x0 = cx0 + Math.cos(a0) * R * 0.9, y0 = cy0 + Math.sin(a0) * R * 0.9, x1 = cx0 - Math.cos(a0) * R * 0.8, y1 = cy0 - Math.sin(a0) * R * 0.8; path.moveTo(x0, y0); ED.bolt(pc, x0, y0, x1, y1, R * 0.4, rnd, 4); } } }
+  return path;
+}
 function boltOutline(F, rnd, disp) {
   const path = new Path2D(), pc = { moveTo: (x, y) => path.moveTo(x, y), lineTo: (x, y) => path.lineTo(x, y) };
   for (const q of F.major) { const n = q.length, st = Math.max(1, Math.round(n / 14)); path.moveTo(q[0][0], q[0][1]);
-    for (let i = st; i <= n; i += st) { const a = q[(i - st) % n], b = q[i % n]; ED.bolt(pc, a[0], a[1], b[0], b[1], disp * 6, rnd, 2); } }
+    for (let i = st; i <= n; i += st) { const a = q[(i - st) % n], b = q[i % n]; ED.bolt(pc, a[0], a[1], b[0], b[1], disp * 9, rnd, 2); } }
   return path;
 }
 function strokeBolt(cx, path, a, hot) {
@@ -97,14 +110,17 @@ TE.frame((dt) => {
     const gh = D.ghosts(hD[k]), ng = gh.length / 4;
     const dr = Math.min(1, d.drive * 1.8);   // only TWO distinct echoes (poses 170 / 360 ms ago), pushed back and faded fast
     [[170, 46, 0.34], [360, 92, 0.15]].forEach(([ms, off, al], j) => { const a0 = ng > j + 1 ? al * B.echo * dr : 0; if (a0 < 0.02) return; const q = d.ghostAt(ms, F.cx - (k ? -1 : 1) * off * dr, F.fy, s); if (!q) return;
-      EB.paint(bx, EB.build(q, s, LOOKS[k]), { alpha: Math.min(1, a0 * 2), body: [rgba(GOLD, 0.24), rgba(AMBER, 0.12)], rims: [[rgba(WHITE, 0.7), 1.1, 0], [rgba(GOLD, 1), 3, 1]] }); });
+      EB.paint(bx, EB.build(q, s, LOOKS[k]), { alpha: Math.min(1, a0 * 2), solid: LGHOST, rims: [[rgba(WHITE, 0.7), 1.1, 0], [rgba(GOLD, 1), 3, 1]] }); });
     const rnd = ED.rng(seed * 7 + k * 101), disp = (0.18 + 0.4 * a.treble) * B.crackle * (0.3 + 0.7 * mo) + 0.06;
     const hot = Math.min(1, ph.a + pulse * 0.5), sw = ED.swing(d, p, F.cx, F.fy, s), Fb = EB.build(p, s, { ...LOOKS[k], swing: sw }), ba = Math.min(1, (0.7 + 0.3 * mo) * B.glow);
     bx.globalAlpha = 0.25 + 0.25 * pulse; bx.drawImage(TE.soft(AMBER), p[0] - 170, p[1] - 220, 340, 380); bx.globalAlpha = 1;
-    EB.paint(bx, Fb, { occlude: 0.75, glow: [rgba(AMBER, 1), 16, 0.6 * ba], body: [rgba(GOLD, 0.13 + 0.08 * pulse), rgba(AMBER, 0.06)],
-      rims: [[rgba(WHITE, ba), 1.3, 0], [rgba(TE.mix(GOLD, WHITE, hot * 0.4), ba), 4, 1], [rgba(AMBER, 0.45 * ba), 11, 6]],
-      lines: [rgba(TE.mix(GOLD, WHITE, 0.3), 0.4 * ba), 1.1], fineLines: [rgba(GOLD, 0.3 * ba), 0.8], contour: [rgba(GOLD, 0.7 * ba), 1.2],
-      edgeBand: 6, edgeFx: (c) => { const bp = boltOutline(Fb, rnd, disp * 1.6); c.strokeStyle = rgba(TE.mix(GOLD, WHITE, 0.5 + hot * 0.5), ba); c.lineWidth = 2.6; c.stroke(bp); c.strokeStyle = rgba(WHITE, ba); c.lineWidth = 1; c.stroke(bp); } });
+    const la = Math.max(0.75, ba);
+    EB.paint(bx, Fb, { glow: [rgba(AMBER, 1), 18, 0.75 * la], solid: LIGHT,
+      rims: [[rgba(WHITE, la), 1.3, 0], [rgba(TE.mix(GOLD, WHITE, hot * 0.4), la), 4, 1], [rgba(AMBER, 0.5 * la), 11, 6]],
+      lines: [rgba(WHITE, 0.14 * la), 1], fineLines: [rgba([110, 40, 0], 0.75), 1.1], contour: [rgba(WHITE, 0.45 * la), 1.1],
+      edgeBand: 0, edgeFx: (c) => { const sp2 = strands(Fb, rnd, disp), bp = boltOutline(Fb, rnd, disp);
+        c.strokeStyle = rgba(AMBER, 0.5 * la); c.lineWidth = 3.2; c.stroke(sp2); c.strokeStyle = rgba(TE.mix(GOLD, WHITE, 0.6 + hot * 0.4), 0.85 * la); c.lineWidth = 1.3; c.stroke(sp2);
+        c.strokeStyle = rgba(WHITE, la); c.lineWidth = 1.6; c.stroke(bp); } });
     bx.globalCompositeOperation = 'lighter';
     // side branches off the limbs: treble + kick bursts
     burst[k] = Math.max(0, burst[k] - dt / 400);

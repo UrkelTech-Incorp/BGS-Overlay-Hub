@@ -70,14 +70,18 @@ BGS.bindArt($('tile'));
 /** one dancer copy: a clothed human (jacket, pants, sneakers, short hair) drawn as glowing warm line art over a lit body:
     soft outer glow, faint warm body, hot rim light from the silhouette, clothing folds / seams / face as lines (EchoBody) */
 const LOOK = { build: 'male', clothes: 'jacket', hair: 'short', feet: 'shoes' };
+// solid, lit clothing: jacket, pants, sneakers, skin, hair (shaded per part toward a key light, painted back to front)
+const MATS = { jacket: rgba([168, 74, 24], 1), pants: rgba([84, 38, 18], 1), shoe: rgba([236, 214, 186], 1), skin: rgba([214, 138, 88], 1), hair: rgba([58, 28, 12], 1) };
+const SOLID = { alpha: 1, mats: MATS, hl: [rgba([255, 214, 160], 0.42), rgba(CREAM, 0.18)], shadow: [rgba([18, 6, 0], 0.62), rgba([30, 10, 0], 0.25)], edge: rgba([20, 8, 0], 0.45) };
+const GHOST = { ...SOLID, alpha: 0.5, edge: null };
 function fig(q, s, o) {
   const F = EB.build(q, s, { ...LOOK, swing: o.sw });
   EB.paint(bx, F, o.ghost
-    ? { alpha: o.alpha, body: [rgba(ORANGE, 0.2), rgba(ORANGE, 0.1)], rims: [[rgba(CREAM, 0.9), 1.1, 0], [rgba(ORANGE, 1), 3, 1]] }
+    ? { alpha: o.alpha, solid: GHOST, rims: [[rgba(HOT, 0.9), 1.2, 0], [rgba(ORANGE, 0.8), 3, 1]] }
     : o.mirror ? { alpha: o.alpha, rims: [[rgba(ORANGE, 1), 2, 0]] }
-    : { alpha: o.alpha, occlude: 0.85, glow: [rgba(ORANGE, 1), 12, o.glow], body: [rgba(ORANGE, 0.05), rgba(ORANGE, 0.02)],
-        rims: [[rgba(CREAM, o.core), 1.2, 0], [rgba(o.hot, o.edge), 3, 1], [rgba(ORANGE, 0.13), 9, 6]],
-        lines: [rgba(HOT, 0.85 * o.det), 1.4], fineLines: [rgba(ORANGE, 0.6 * o.det), 1], contour: [rgba(CREAM, 0.85 * o.det), 1.4] });
+    : { alpha: o.alpha, glow: [rgba(ORANGE, 1), 12, o.glow], solid: SOLID,
+        rims: [[rgba(CREAM, o.core), 1.2, 0], [rgba(o.hot, o.edge), 3, 1], [rgba(ORANGE, 0.3), 8, 5]],
+        lines: [rgba(HOT, 0.5 * o.det), 1.2], fineLines: [rgba([40, 14, 0], 0.85), 1.3], contour: [rgba(HOT, 0.45 * o.det), 1.2] });
 }
 let wav = 0;
 TE.frame((dt) => {
@@ -96,11 +100,11 @@ TE.frame((dt) => {
   for (let k = copies.length - 1; k >= 0; k--) {
     const [ms, off, al] = copies[k], a0 = gh.length > 4 * (k + 1) ? al * B.echo * dr : 0; if (a0 < 0.03) continue;
     const q = dancer.ghostAt(ms, cx - off * dr, fy, s); if (!q) continue;
-    fig(q, s, { ghost: true, alpha: Math.min(1, 1.8 * a0) });
+    fig(q, s, { ghost: true, alpha: Math.min(1, 1.6 * a0) });
   }
   // the dancer: the brightest, clearest figure (6D: hotter when moving fast)
   const ph = D.phase(hD), heat = Math.min(1, ph.a * 0.9 + pulse * 0.4), gl = (0.7 + 0.3 * mo) * B.glow;
-  fig(p, s, { sw, alpha: 1, glow: Math.min(1, 0.5 * gl), hot: TE.mix(ORANGE, HOT, heat), edge: Math.min(1, 0.95 * gl), core: Math.min(1, 0.95 * gl), det: Math.min(1, gl) });
+  fig(p, s, { sw, alpha: 1, glow: Math.min(1, 0.5 * gl), hot: TE.mix(ORANGE, HOT, heat), edge: Math.min(1, 0.5 + 0.5 * gl), core: Math.min(1, 0.5 + 0.5 * gl), det: Math.min(1, 0.4 + 0.6 * gl) });
   if (ph.a > 0.03) { bx.globalAlpha = Math.min(0.7, ph.a * 0.5); bx.drawImage(TE.soft(ORANGE), p[0] - 180, p[1] - 240, 360, 360); bx.globalAlpha = 1; }
   for (const j of [4, 8]) { const gz = 16 + 46 * (a.bass * 0.6 + pulse * 0.6) * mo; bx.drawImage(TE.glow(HOT), p[j * 2] - gz / 2, p[j * 2 + 1] - gz / 2, gz, gz); }
   if (a.playing && dancer.drive > 0.2 && Math.random() < a.treble * B.sparks * dt / 40) burst(1, 0.6);

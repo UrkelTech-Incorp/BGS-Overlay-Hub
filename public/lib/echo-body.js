@@ -41,7 +41,7 @@
   /** tapered capsule A->B. prof = [[u, halfWidth], ...] (px). bias(u) -> [extraLeft, extraRight] for muscle bulges */
   function seg(ax, ay, bx, by, prof, bias) {
     const dx = bx - ax, dy = by - ay, len = Math.hypot(dx, dy);
-    if (len < 0.8) { const r = Math.max(prof[0][1], prof[prof.length - 1][1]), c = []; for (let k = 0; k < 12; k++) c.push([ax + Math.cos(k / 12 * TAU) * r, ay + Math.sin(k / 12 * TAU) * r]); return { pts: c, L: c, R: c, tx: 1, ty: 0, nx: 0, ny: 1, len: 0, at: () => [ax, ay] }; }
+    if (len < 0.8) { const r = Math.max(prof[0][1], prof[prof.length - 1][1]), c = []; for (let k = 0; k < 12; k++) c.push([ax + Math.cos(k / 12 * TAU) * r, ay + Math.sin(k / 12 * TAU) * r]); return { pts: c, L: c, R: c, tx: 1, ty: 0, nx: 0, ny: 1, len: 0, cyl: null, c: [ax, ay], at: () => [ax, ay] }; }
     const tx = dx / len, ty = dy / len, nx = -ty, ny = tx, N = 10, L = [], R = [];
     for (let i = 0; i <= N; i++) {
       const u = i / N, w = pw(prof, u), b = bias ? bias(u) : null, wl = w + (b ? b[0] : 0), wr = w + (b ? b[1] : 0), x = ax + dx * u, y = ay + dy * u;
@@ -51,7 +51,7 @@
     for (let k = 1; k < 6; k++) { const a = an - k * Math.PI / 6; cap1.push([bx + Math.cos(a) * r1, by + Math.sin(a) * r1]); }
     for (let k = 1; k < 6; k++) { const a = an + Math.PI - k * Math.PI / 6; cap0.push([ax + Math.cos(a) * r0, ay + Math.sin(a) * r0]); }
     const pts = L.concat(cap1, R.slice().reverse(), cap0);
-    return { pts, L, R, tx, ty, nx, ny, len, at: (u, side) => { const i = Math.max(0, Math.min(N, Math.round(u * N))); return side > 0 ? L[i] : side < 0 ? R[i] : [(L[i][0] + R[i][0]) / 2, (L[i][1] + R[i][1]) / 2]; } };
+    return { pts, L, R, tx, ty, nx, ny, len, cyl: [ax, ay, bx, by, Math.max(prof[0][1], ...prof.map((q) => q[1]))], at: (u, side) => { const i = Math.max(0, Math.min(N, Math.round(u * N))); return side > 0 ? L[i] : side < 0 ? R[i] : [(L[i][0] + R[i][0]) / 2, (L[i][1] + R[i][1]) / 2]; } };
   }
   const mv = (P, a) => P.moveTo(a[0], a[1]), ln = (P, a) => P.lineTo(a[0], a[1]), qd = (P, c, a) => P.quadraticCurveTo(c[0], c[1], a[0], a[1]);
   const curve = (P, a, c, b) => { mv(P, a); qd(P, c, b); };
@@ -69,7 +69,9 @@
     const U = new Path2D(), lines = new Path2D(), fine = new Path2D(), outlines = [], near = [], roots = [];
     const nearL = !!p.nearLeft;
     const nearP = new Path2D(); near.push(nearP);
-    const major = [], add = (pts, smooth, nearPart, minor) => { const q = addPoly(U, pts, smooth); outlines.push(q); if (!minor) major.push(q); if (nearPart) addPoly(nearP, pts, smooth); return q; };
+    const major = [], items = [], add = (pts, smooth, nearPart, minor, meta) => { const q = addPoly(U, pts, smooth); outlines.push(q); if (!minor) major.push(q);
+      if (nearPart) addPoly(nearP, pts, smooth); if (meta) { const pp = new Path2D(); addPoly(pp, pts, smooth); items.push(Object.assign({ path: pp, minor: !!minor }, meta)); } return q; };
+    const cyl = (sg2, mat, g) => ({ mat, g, cyl: sg2.cyl, c: sg2.c, R: sg2.cyl ? null : S(40) });
     const sideLines = (sg2) => { for (const l of [sg2.L, sg2.R]) { mv(nearP, l[0]); for (let i = 1; i < l.length; i++) ln(nearP, l[i]); } };
     // ---------- torso frame ----------
     const c1x = (X(17) + X(22)) / 2, c1y = (Y(17) + Y(22)) / 2, c4x = (X(1) + X(5)) / 2, c4y = (Y(1) + Y(5)) / 2;
@@ -90,12 +92,12 @@
       P(0.64, side, wst + fr(side, jk ? 8 : 2)), P(0.84, side, hh * 0.95 + bk(side, B.glute * 0.4)), P(1.0, side, hh + bk(side, B.glute)),
       P(jk ? 1.2 : 1.13, side, hh * (jk ? 1.0 : 0.88) + bk(side, B.glute * 0.7))];
     const crotch = at(jk ? 1.24 : 1.2);
-    add(half(1).concat([crotch], half(-1).reverse()), true, false);
+    add(half(1).concat([crotch], half(-1).reverse()), true, false, false, { mat: jk ? 'jacket' : 'skin', g: 1, c: at(0.45), R: Math.max(hs, ul * 0.75) });
     // ---------- neck + head ----------
     let hx = X(15) - X(14), hy = Y(15) - Y(14); const hl = Math.hypot(hx, hy) || 1; hx /= hl; hy /= hl;
     const hb = S(fem ? 118 : 124), ha = S((fem ? 76 : 82) + 22 * af), hcx = X(14) + (X(15) - X(14)) * 0.5, hcy = Y(14) + (Y(15) - Y(14)) * 0.5;
     const nk = seg(c1x - ux * S(10), c1y - uy * S(10), hcx - hx * hb * 0.55, hcy - hy * hb * 0.55, [[0, nb * 1.05], [0.6, nb * 0.86], [1, nb * 0.84]]);
-    add(nk.pts, true, false);
+    add(nk.pts, true, false, false, cyl(nk, 'skin', 0.95));
     const sx = fsx * -hy, sy = fsx * hx; // head forward axis
     const H2 = (lu, lv) => [hcx + sx * lu + hx * lv, hcy + sy * lu + hy * lv];
     const gs = (t, c, w) => Math.exp(-((t - c) * (t - c)) / (2 * w * w));
@@ -108,21 +110,23 @@
       else lu -= ha * 0.08 * af * gs(Math.abs(t), 2.4, 0.4);
       head.push(H2(lu, lv));
     }
-    add(head, false, false);
+    add(head, false, false, false, { mat: 'skin', g: 1.3, c: [hcx, hcy], R: hb });
     // ---------- hair ----------
     const sw = o.swing || [0, 0], hairOut = [];
     const hr = o.hair || 'short', t1 = -0.2 + 0.6 * af, t2 = Math.PI + 0.25 + (hr === 'long' ? 1.0 : 0.55) * af;
     const vol = hr === 'short' ? 0.16 : 0.1;
     const hairPts = [];
     for (let i = 0; i <= 18; i++) { const t = t1 + (t2 - t1) * i / 18, k = Math.sin(Math.PI * i / 18), q = 1 + vol * (0.3 + 0.7 * k) + (hr === 'short' ? 0.03 * Math.sin(i * 2.7) : 0); hairPts.push(H2(ha * Math.cos(t) * q * 1.05, hb * Math.sin(t) * q)); }
-    for (let i = 18; i >= 0; i--) { const t = t1 + (t2 - t1) * i / 18; hairPts.push(H2(ha * Math.cos(t) * 0.9, hb * Math.sin(t) * 0.93)); }
-    add(hairPts, false, false); hairOut.push(hairPts);
+    // inner edge = hairline: across the forehead on the face side, pulled in at the back so hair covers the back of the head
+    for (let i = 18; i >= 0; i--) { const t = t1 + (t2 - t1) * i / 18, ct = Math.cos(t), st2 = Math.sin(t);
+      hairPts.push(ct >= 0 ? H2(ha * ct * 0.92, hb * Math.min(st2 * 0.93, 0.22 + 0.24 * st2)) : H2(ha * ct * (0.9 - 0.45 * af), hb * st2 * (0.93 - 0.2 * af))); }
+    add(hairPts, false, false, false, { mat: 'hair', g: 1.4, c: [hcx, hcy], R: hb * 1.15 }); hairOut.push(hairPts);
     const swx = sw[0] * 0.012, swy = sw[1] * 0.012;
     if (hr === 'pony' || hr === 'long') {
       const long = hr === 'long', r0 = H2(-ha * (long ? 0.7 : 0.95), hb * (long ? 0.3 : 0.4)), Lh = S(long ? 360 : 250);
       let dx = -sx * (long ? 0.3 : 0.55) - hx * 0.9 - swx, dy = -sy * (long ? 0.3 : 0.55) - hy * 0.9 - swy; const dl = Math.hypot(dx, dy) || 1; dx /= dl; dy /= dl;
       const t = seg(r0[0], r0[1], r0[0] + dx * Lh, r0[1] + dy * Lh, long ? [[0, S(70)], [0.4, S(78)], [1, S(30)]] : [[0, S(26)], [0.3, S(34)], [1, S(8)]]);
-      add(t.pts, true, false); hairOut.push(t.pts);
+      add(t.pts, true, false, false, cyl(t, 'hair', 0.5)); hairOut.push(t.pts);
       for (let k = -1; k <= 1; k++) { const a = t.at(0.1, 0), b = t.at(0.95, 0); const off = k * S(long ? 30 : 10); curve(fine, [a[0] + t.nx * off, a[1] + t.ny * off], [ (a[0] + b[0]) / 2 + t.nx * off * 1.4, (a[1] + b[1]) / 2 + t.ny * off * 1.4], [b[0] + t.nx * off * 0.5, b[1] + t.ny * off * 0.5]); }
       if (!long) { const a = t.at(0.06, 1), b = t.at(0.06, -1); mv(fine, a); ln(fine, b); }
     }
@@ -131,11 +135,12 @@
     if (front && af > 0.4) { // profile
       curve(fine, H2(ha * 0.5, hb * 0.2), H2(ha * 0.68, hb * 0.27), H2(ha * 0.86, hb * 0.2)); // brow
       curve(fine, H2(ha * 0.58, hb * 0.1), H2(ha * 0.7, hb * 0.14), H2(ha * 0.8, hb * 0.08)); // eye
+      { const e = H2(ha * 0.7, hb * 0.08); fine.moveTo(e[0] + S(7), e[1]); fine.arc(e[0], e[1], S(7), 0, TAU); }
       curve(fine, H2(ha * 0.62, -hb * 0.45), H2(ha * 0.72, -hb * 0.47), H2(ha * 0.8, -hb * 0.44)); // mouth
       curve(fine, H2(-ha * 0.08, hb * 0.12), H2(-ha * 0.3, -hb * 0.02), H2(-ha * 0.06, -hb * 0.2)); // ear
       curve(fine, H2(-ha * 0.25, -hb * 0.3), H2(ha * 0.1, -hb * 0.95), H2(ha * 0.62, -hb * 0.9)); // jaw
     } else if (front) { // frontal
-      for (const e of [-1, 1]) { curve(fine, H2(ha * e * 0.2, hb * 0.1), H2(ha * e * 0.38, hb * 0.17), H2(ha * e * 0.56, hb * 0.1)); curve(fine, H2(ha * e * 0.18, hb * 0.27), H2(ha * e * 0.4, hb * 0.34), H2(ha * e * 0.6, hb * 0.26)); }
+      for (const e of [-1, 1]) { const ey = H2(ha * e * 0.38, hb * 0.1); fine.moveTo(ey[0] + S(8), ey[1]); fine.arc(ey[0], ey[1], S(8), 0, TAU); curve(fine, H2(ha * e * 0.2, hb * 0.1), H2(ha * e * 0.38, hb * 0.17), H2(ha * e * 0.56, hb * 0.1)); curve(fine, H2(ha * e * 0.18, hb * 0.27), H2(ha * e * 0.4, hb * 0.34), H2(ha * e * 0.6, hb * 0.26)); }
       curve(fine, H2(ha * 0.04, hb * 0.08), H2(ha * 0.06, -hb * 0.12), H2(-ha * 0.08, -hb * 0.22)); // nose
       curve(fine, H2(-ha * 0.24, -hb * 0.5), H2(0, -hb * 0.56), H2(ha * 0.24, -hb * 0.5)); // mouth
     } else { curve(fine, H2(-ha * 0.2, hb * 0.05), H2(-ha * 0.3, -hb * 0.1), H2(-ha * 0.15, -hb * 0.25)); }
@@ -168,7 +173,7 @@
       const isNear = left === nearL, [a, e, w, ix] = left ? [17, 18, 19, 20] : [22, 23, 24, 25], k = B.arm, cs = jk ? 1 : 0;
       const up = seg(X(a), Y(a), X(e), Y(e), cs ? [[0, S(68)], [0.5, S(60)], [1, S(52)]] : [[0, S(60 * k)], [0.3, S(54 * k)], [0.75, S(43 * k)], [1, S(38 * k)]]);
       const fo = seg(X(e), Y(e), X(w), Y(w), cs ? [[0, S(52)], [0.85, S(46)], [1, S(42)]] : [[0, S(40 * k)], [0.3, S(44 * k)], [1, S(27 * k)]]);
-      add(up.pts, true, false); add(fo.pts, true, false); if (isNear) { sideLines(up); sideLines(fo); }
+      const ag = isNear ? 2 : 0, am = jk ? 'jacket' : 'skin'; add(up.pts, true, false, false, cyl(up, am, ag)); add(fo.pts, true, false, false, cyl(fo, am, ag + 0.01)); if (isNear) { sideLines(up); sideLines(fo); }
       if (isNear) roots.push([X(a), Y(a), S(70)]);
       // hand: palm + four fingers + thumb, along the forearm bent toward the hand joint (treble wrist flicks)
       let d1x = X(w) - X(e), d1y = Y(w) - Y(e); const d1 = Math.hypot(d1x, d1y) || 1; const d2x = X(ix) - X(w), d2y = Y(ix) - Y(w), d2 = Math.hypot(d2x, d2y) || 1;
@@ -176,16 +181,16 @@
       const fk = Math.max(0.45, Math.min(1, d1 / S(240))) * (fem ? 0.9 : 1), hnx = -hdy, hny = hdx, wx = X(w) + hdx * S(10), wy = Y(w) + hdy * S(10);
       const PL = S(98) * fk, W0 = S(27) * fk, W1 = S(42) * fk, kx = wx + hdx * PL, ky = wy + hdy * PL;
       const palm = [[wx + hnx * W0, wy + hny * W0], [kx + hnx * W1, ky + hny * W1], [kx + hdx * S(10) * fk, ky + hdy * S(10) * fk], [kx - hnx * W1, ky - hny * W1], [wx - hnx * W0, wy - hny * W0]];
-      add(palm, true, false);
+      add(palm, true, false, false, { mat: 'skin', g: ag + 0.02, c: [wx + hdx * PL * 0.5, wy + hdy * PL * 0.5], R: PL * 0.75 });
       const ts = (left ? 1 : -1) * fsx, curl = 0.35;
       [[-0.75, 70, -0.12], [-0.25, 80, -0.04], [0.25, 76, 0.04], [0.75, 62, 0.12]].forEach(([o2, L2, sp]) => {
         const bx0 = kx + hnx * W1 * o2 * 0.9, by0 = ky + hny * W1 * o2 * 0.9, a0 = Math.atan2(hdy, hdx) + sp, l1 = S(L2 * 0.55) * fk, l2 = S(L2 * 0.45) * fk;
         const mx = bx0 + Math.cos(a0) * l1, my = by0 + Math.sin(a0) * l1, a1 = a0 + curl * ts, ex = mx + Math.cos(a1) * l2, ey = my + Math.sin(a1) * l2;
-        add(seg(bx0, by0, mx, my, [[0, S(10.5) * fk], [1, S(9.5) * fk]]).pts, false, false, true); add(seg(mx, my, ex, ey, [[0, S(9.5) * fk], [1, S(8) * fk]]).pts, false, false, true);
+        add(seg(bx0, by0, mx, my, [[0, S(10.5) * fk], [1, S(9.5) * fk]]).pts, false, false, true, { mat: 'skin', g: ag + 0.03, c: [bx0, by0], R: S(30) }); add(seg(mx, my, ex, ey, [[0, S(9.5) * fk], [1, S(8) * fk]]).pts, false, false, true, { mat: 'skin', g: ag + 0.03, c: [mx, my], R: S(30) });
       });
       const tbx = wx + hdx * PL * 0.3 + hnx * W0 * ts, tby = wy + hdy * PL * 0.3 + hny * W0 * ts, ta = Math.atan2(hdy, hdx) + 0.8 * ts, tmx = tbx + Math.cos(ta) * S(42) * fk, tmy = tby + Math.sin(ta) * S(42) * fk;
-      add(seg(tbx, tby, tmx, tmy, [[0, S(15) * fk], [1, S(12) * fk]]).pts, false, false, true);
-      add(seg(tmx, tmy, tmx + Math.cos(ta - 0.35 * ts) * S(34) * fk, tmy + Math.sin(ta - 0.35 * ts) * S(34) * fk, [[0, S(12) * fk], [1, S(9) * fk]]).pts, false, false, true);
+      add(seg(tbx, tby, tmx, tmy, [[0, S(15) * fk], [1, S(12) * fk]]).pts, false, false, true, { mat: 'skin', g: ag + 0.03, c: [tbx, tby], R: S(34) });
+      add(seg(tmx, tmy, tmx + Math.cos(ta - 0.35 * ts) * S(34) * fk, tmy + Math.sin(ta - 0.35 * ts) * S(34) * fk, [[0, S(12) * fk], [1, S(9) * fk]]).pts, false, false, true, { mat: 'skin', g: ag + 0.03, c: [tmx, tmy], R: S(30) });
       // arm line art
       const T = isNear ? lines : fine;
       if (jk) {
@@ -209,7 +214,7 @@
       const cv0 = seg(X(kn), Y(kn), X(an), Y(an), [[0, 1]]), cvFrontL = (cv0.nx * fdx + cv0.ny * fdy) > 0;
       const cb = (u) => { const v = S(16) * Math.sin(Math.PI * Math.min(1, u / 0.62)); return cvFrontL ? [0, v] : [v, 0]; };
       const cv = seg(X(kn), Y(kn), X(an), Y(an), jk ? [[0, S(66)], [1, S(58)]] : [[0, S(50 * k)], [0.3, S(54 * k)], [0.78, S(36 * k)], [1, S(30 * k)]], jk ? null : cb);
-      add(th2.pts, true, false); add(cv.pts, true, false); if (isNear) { sideLines(th2); sideLines(cv); }
+      const lg = isNear ? 0.9 : 0.8, lm = jk ? 'pants' : 'skin'; add(th2.pts, true, false, false, cyl(th2, lm, lg)); add(cv.pts, true, false, false, cyl(cv, lm, lg + 0.01)); if (isNear) { sideLines(th2); sideLines(cv); }
       if (isNear) roots.push([X(hj), Y(hj), S(110)]);
       // foot / shoe: heel behind the ankle, sole along the floor direction, toes past the ball joint
       { const rx = X(to) - X(an), ry = (Y(to) - Y(an)) * 0.35, rl = Math.hypot(rx, ry); if (rl < S(25)) { fdx = fsx; fdy = 0; } else { fdx = rx / rl; fdy = ry / rl; } }
@@ -218,7 +223,7 @@
       const foot = shoes
         ? [F2(-S(30), S(55)), F2(-S(70), S(10)), F2(-S(66), -S(66)), F2(lf * 0.6, -S(74)), F2(lf + S(72), -S(66)), F2(lf + S(78), -S(36)), F2(lf + S(40), -S(16)), F2(lf * 0.45, S(16)), F2(S(36), S(52))]
         : [F2(-S(26), S(40)), F2(-S(56), -S(10)), F2(-S(46), -S(62)), F2(lf * 0.7, -S(62)), F2(lf + S(58), -S(50)), F2(lf + S(60), -S(32)), F2(lf + S(20), -S(22)), F2(lf * 0.4, S(4)), F2(S(30), S(40))];
-      add(foot.map((q) => [X(an) + (q[0] - X(an)) * sc, Y(an) + (q[1] - Y(an)) * sc]), true, isNear);
+      add(foot.map((q) => [X(an) + (q[0] - X(an)) * sc, Y(an) + (q[1] - Y(an)) * sc]), true, isNear, false, { mat: shoes ? 'shoe' : 'skin', g: lg + 0.02, c: F2(lf * 0.4, -S(20)), R: lf * 0.6 + S(50) });
       const T = isNear ? lines : fine;
       if (shoes) {
         mv(T, F2(-S(70) * sc, -S(48))); ln(T, F2(lf + S(76) * sc, -S(48)));                       // sole
@@ -242,7 +247,7 @@
     let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
     for (const q of outlines) for (const v of q) { if (v[0] < x0) x0 = v[0]; if (v[0] > x1) x1 = v[0]; if (v[1] < y0) y0 = v[1]; if (v[1] > y1) y1 = v[1]; }
     const pad = S(80) + 30;
-    return { union: U, lines, fine, near, roots, outlines, major, hair: hairOut, head: { x: hcx, y: hcy, r: hb, ux: hx, uy: hy, sx, sy }, bb: [x0 - pad, y0 - pad, x1 + pad, y1 + pad], parts: outlines.length };
+    return { union: U, lines, fine, near, roots, outlines, major, items, hair: hairOut, head: { x: hcx, y: hcy, r: hb, ux: hx, uy: hy, sx, sy }, bb: [x0 - pad, y0 - pad, x1 + pad, y1 + pad], parts: outlines.length };
   };
 
   // ---------- painter ----------
@@ -254,6 +259,27 @@
     const xs = [], ys = []; for (const [x, y] of [[bb[0], bb[1]], [bb[2], bb[1]], [bb[0], bb[3]], [bb[2], bb[3]]]) { xs.push(x * m.a + y * m.c + m.e); ys.push(x * m.b + y * m.d + m.f); }
     const X0 = Math.max(0, Math.floor(Math.min(...xs))), Y0 = Math.max(0, Math.floor(Math.min(...ys))), X1 = Math.min(cv.width, Math.ceil(Math.max(...xs))), Y1 = Math.min(cv.height, Math.ceil(Math.max(...ys)));
     return X1 > X0 && Y1 > Y0 ? [X0, Y0, X1 - X0, Y1 - Y0] : null;
+  }
+  /** solid pass: parts back to front, each filled with its material and shaded like a cylinder (limbs) or a sphere
+      (torso, head, hair, hands, feet) toward the key light, with a soft dark inner edge where a part overlaps another */
+  function shadeParts(S, F, so, L) {
+    const ll = Math.hypot(L[0], L[1]) || 1, lx = L[0] / ll, ly = L[1] / ll, mats = so.mats, hl = so.hl, sh = so.shadow;
+    const items = F.items.map((it, i) => [it, i]).sort((a, b) => a[0].g - b[0].g || a[1] - b[1]);
+    for (const [it] of items) {
+      S.fillStyle = mats[it.mat] || mats.skin; S.fill(it.path);
+      let g;
+      if (it.cyl) {
+        const [ax, ay, bx, by, w] = it.cyl; let nx = -(by - ay), ny = bx - ax; const nl = Math.hypot(nx, ny) || 1; nx /= nl; ny /= nl; if (nx * lx + ny * ly < 0) { nx = -nx; ny = -ny; }
+        const mx = (ax + bx) / 2, my = (ay + by) / 2; g = S.createLinearGradient(mx - nx * w, my - ny * w, mx + nx * w, my + ny * w);
+        g.addColorStop(0, sh[0]); g.addColorStop(0.28, sh[1]); g.addColorStop(0.6, 'rgba(0,0,0,0)'); g.addColorStop(0.82, hl[0]); g.addColorStop(1, hl[1]);
+      } else {
+        const [cx0, cy0] = it.c, R = it.R; g = S.createRadialGradient(cx0 + lx * R * 0.42, cy0 + ly * R * 0.42, 0, cx0, cy0, R * 1.2);
+        g.addColorStop(0, hl[0]); g.addColorStop(0.45, 'rgba(0,0,0,0)'); g.addColorStop(1, sh[1]);
+      }
+      S.save(); S.clip(it.path); S.fillStyle = g; S.fill(it.path);
+      if (so.edge && !it.minor) { S.strokeStyle = so.edge; S.lineWidth = so.edgeW || 2.4; S.stroke(it.path); }
+      S.restore();
+    }
   }
   EB.paint = function (ctx, F, st) {
     const a = st.alpha == null ? 1 : st.alpha; if (a < 0.01) return;
@@ -270,6 +296,7 @@
     if (st.glow && !EB.lite) { tint(M, st.glow[0], st.glow[1]); blit(Uc, 'lighter', (st.glow[2] ?? 1) * a); }
     // body interior
     const A = layer('a', w, h); A.drawImage(M.canvas, 0, 0, w, h, 0, 0, w, h); A.globalCompositeOperation = 'source-in';
+    if (st.solid) { const Sx = layer('s', w, h); loc(Sx); Sx.lineJoin = 'round'; shadeParts(Sx, F, st.solid, st.light || [-0.55, -0.8]); Sx.setTransform(1, 0, 0, 1, 0, 0); blit(Sx, 'source-over', a * (st.solid.alpha ?? 1)); }
     if (!st.body) A.clearRect(0, 0, w, h);
     if (st.body) { loc(A); const g = A.createLinearGradient(0, F.bb[1], 0, F.bb[3]); g.addColorStop(0, st.body[0]); g.addColorStop(1, st.body[1]); A.fillStyle = g; A.fillRect(F.bb[0], F.bb[1], F.bb[2] - F.bb[0], F.bb[3] - F.bb[1]); A.setTransform(1, 0, 0, 1, 0, 0); }
     if (st.stripes) { A.globalCompositeOperation = 'destination-out'; A.globalAlpha = st.stripeA ?? 0.5; A.fillStyle = st.stripes; A.fillRect(0, 0, w, h); A.globalAlpha = 1; }
@@ -287,10 +314,10 @@
     blit(A, st.blend || 'lighter', a);
     // edge effects (e.g. lightning): drawn by the caller, kept only in the band just inside the silhouette
     if (st.edgeFx) {
-      T.clearRect(0, 0, w, h); T.filter = `blur(${(st.edgeBand || 4) * k}px)`; T.drawImage(M.canvas, 0, 0, w, h, 0, 0, w, h); T.filter = 'none';
+      if (st.edgeBand !== 0) { T.clearRect(0, 0, w, h); T.filter = `blur(${(st.edgeBand || 4) * k}px)`; T.drawImage(M.canvas, 0, 0, w, h, 0, 0, w, h); T.filter = 'none'; }
       Uc.clearRect(0, 0, w, h); Uc.globalCompositeOperation = 'source-over'; loc(Uc); Uc.lineCap = 'round'; Uc.lineJoin = 'round'; st.edgeFx(Uc); Uc.setTransform(1, 0, 0, 1, 0, 0);
       Uc.globalCompositeOperation = 'destination-in'; Uc.drawImage(M.canvas, 0, 0, w, h, 0, 0, w, h);
-      Uc.globalCompositeOperation = 'destination-out'; Uc.drawImage(T.canvas, 0, 0, w, h, 0, 0, w, h); Uc.globalCompositeOperation = 'source-over';
+      if (st.edgeBand !== 0) { Uc.globalCompositeOperation = 'destination-out'; Uc.drawImage(T.canvas, 0, 0, w, h, 0, 0, w, h); } Uc.globalCompositeOperation = 'source-over';
       blit(Uc, 'lighter', a);
     }
     // line art on top (additive), near-limb contours clipped away from their roots

@@ -197,9 +197,30 @@ test('v1.5.3: EchoBody builds a lit human body (one seamless union, hands with f
   for (const [d, re] of Object.entries(looks)) {
     const html = read(`public/overlays/${d}.html`);
     assert.match(html, /\/lib\/echo-body\.js/, d + ' loads EchoBody'); assert.match(html, /EB\.build\(/, d + ' builds the body'); assert.match(html, /EB\.paint\(/, d + ' paints the lit body');
-    assert.match(html, re, d + ' look'); assert.match(html, /ED\.swing\(/, d + ' hair swing'); assert.match(html, /occlude: 0\.\d+/, d + ' current body hides the ghosts behind it');
+    assert.match(html, re, d + ' look'); assert.match(html, /ED\.swing\(/, d + ' hair swing'); assert.match(html, /occlude: 0\.\d+|solid: (SOLID|LIGHT)/, d + ' current body hides the ghosts behind it');
     assert.match(html, /EB\.lite = D\.getStats\(\)\.quality < 2/, d + ' lighter rendering when the engine steps quality down');
     assert.doesNotMatch(html, /ED\.path\(|ED\.paintHuman\(/, d + ' no stick lines / flat outlines');
   }
   for (const d of ['echostage', 'echocity', 'echosunset']) assert.doesNotMatch(read(`public/overlays/${d}.html`), /echo-body\.js/, d + ' unchanged');
+});
+
+// v1.5.4: 37 / 38 paint solid, shaded bodies (materials per part, cylinder / sphere shading, back-to-front depth order)
+test('v1.5.4: EchoBody parts carry materials, depth and shading axes; 37 is a solid clothed man, 38 bodies of light with lightning strands', () => {
+  global.Path2D = FakePath;
+  try {
+    const ED = loadDance(), EB = loadBody(); const d = ED.dancer({ clips: ['groove'] }); d.setSong('solid');
+    let now = 0; for (let i = 0; i < 90; i++) { now += 16; d.update(16, AUD({ bass: 0.7, mid: 0.5, level: 0.6, pulse: 0.6, motion: 1 }), 1, now); }
+    const p = d.pose2d(400, 600, 0.25, new Float32Array(52));
+    const F = EB.build(p, 0.25, { build: 'male', clothes: 'jacket', hair: 'short', feet: 'shoes' });
+    assert.equal(F.items.length, F.parts, 'every part has shading info');
+    const mats = new Set(F.items.map((i) => i.mat)); for (const m of ['jacket', 'pants', 'shoe', 'skin', 'hair']) assert.ok(mats.has(m), 'material ' + m);
+    for (const it of F.items) assert.ok(it.cyl ? it.cyl.length === 5 && it.cyl[4] > 0 : it.R > 0, 'shading axis / radius');
+    const g = (m) => F.items.filter((i) => i.mat === m).map((i) => i.g);
+    assert.ok(Math.min(...g('jacket').filter((x) => x === 1)) > Math.max(...g('pants')), 'jacket torso is painted over the pants');
+    const bare = EB.build(p, 0.25, { build: 'female', hair: 'long', feet: 'bare' }); assert.ok(!bare.items.some((i) => i.mat === 'shoe' || i.mat === 'jacket'), 'bare body');
+  } finally { delete global.Path2D; }
+  const l = read('public/overlays/echoline.html'), t = read('public/overlays/echolight.html'), h = read('public/overlays/echoholo.html');
+  assert.match(l, /solid: SOLID/); assert.match(l, /jacket: rgba\(/); assert.match(l, /shoe: rgba\(/); assert.match(l, /solid: GHOST/);
+  assert.match(t, /solid: LIGHT/); assert.match(t, /function strands\(/); assert.match(t, /solid: LGHOST/);
+  assert.doesNotMatch(h, /solid:/, '36 keeps its hologram look');
 });

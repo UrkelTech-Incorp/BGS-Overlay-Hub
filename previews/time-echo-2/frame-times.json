@@ -795,9 +795,9 @@
   "shot": "groove",
   "state": "groove",
   "src": "phone-fft",
-  "frames": 185,
-  "avg": 36.35945945937891,
-  "p95": 76.20000000298023,
+  "frames": 217,
+  "avg": 29.853456221108885,
+  "p95": 36.600000001490116,
   "art": [
    {
     "on": true,
@@ -833,8 +833,8 @@
   "dancers": [
    {
     "clip": "patch",
-    "drive": 0.82,
-    "frame": 248.6
+    "drive": 0.81,
+    "frame": 265.4
    }
   ],
   "errors": []
@@ -846,8 +846,8 @@
   "state": "drop",
   "src": "phone-fft",
   "frames": 300,
-  "avg": 30.301333333229024,
-  "p95": 39.400000005960464,
+  "avg": 33.84733333349228,
+  "p95": 50.5,
   "art": [
    {
     "on": true,
@@ -884,7 +884,7 @@
    {
     "clip": "bounce",
     "drive": 1,
-    "frame": 519.4
+    "frame": 494.9
    }
   ],
   "errors": []
@@ -895,9 +895,9 @@
   "shot": "paused",
   "state": "idle",
   "src": "simulated",
-  "frames": 275,
-  "avg": 11.71163636372848,
-  "p95": 16.399999998509884,
+  "frames": 272,
+  "avg": 12.815441176514415,
+  "p95": 15.299999997019768,
   "art": [
    {
     "on": true,
@@ -945,9 +945,9 @@
   "shot": "portrait",
   "state": "groove",
   "src": "phone-fft",
-  "frames": 240,
-  "avg": 32.33375000013039,
-  "p95": 38.899999998509884,
+  "frames": 239,
+  "avg": 32.128033472778405,
+  "p95": 39.400000005960464,
   "art": [
    {
     "on": true,
@@ -983,8 +983,8 @@
   "dancers": [
    {
     "clip": "patch",
-    "drive": 0.81,
-    "frame": 305.6
+    "drive": 0.72,
+    "frame": 297.9
    }
   ],
   "errors": []
@@ -996,8 +996,8 @@
   "state": "drop",
   "src": "phone-fft",
   "frames": 300,
-  "avg": 35.021333333427705,
-  "p95": 43.600000001490116,
+  "avg": 35.26999999980132,
+  "p95": 50.899999998509884,
   "art": [
    {
     "on": true,
@@ -1034,7 +1034,7 @@
    {
     "clip": "bounce",
     "drive": 1,
-    "frame": 525.7
+    "frame": 539.4
    }
   ],
   "errors": []
@@ -1045,159 +1045,9 @@
   "shot": "groove",
   "state": "groove",
   "src": "phone-fft",
-  "frames": 216,
-  "avg": 31.765740740733843,
-  "p95": 43.899999998509884,
-  "art": [
-   {
-    "on": true,
-    "ph": false
-   }
-  ],
-  "fit": [
-   {
-    "id": "title",
-    "mode": "one-line",
-    "lines": 1,
-    "text": "Neon Skyline (Sample)"
-   },
-   {
-    "id": "artist",
-    "mode": "one-line",
-    "lines": 1,
-    "text": "Sample Artist"
-   }
-  ],
-  "clip": [
-   {
-    "id": "title",
-    "inside": true,
-    "over": false
-   },
-   {
-    "id": "artist",
-    "inside": true,
-    "over": false
-   }
-  ],
-  "dancers": [
-   {
-    "clip": "groove",
-    "drive": 0.73,
-    "frame": 177.5
-   }
-  ],
-  "errors": []
- },
- {
-  "style": "echoline",
-  "number": 37,
-  "shot": "drop",
-  "state": "drop",
-  "src": "phone-fft",
-  "frames": 300,
-  "avg": 34.8576666666319,
-  "p95": 49.100000001490116,
-  "art": [
-   {
-    "on": true,
-    "ph": false
-   }
-  ],
-  "fit": [
-   {
-    "id": "title",
-    "mode": "one-line",
-    "lines": 1,
-    "text": "Neon Skyline (Sample)"
-   },
-   {
-    "id": "artist",
-    "mode": "one-line",
-    "lines": 1,
-    "text": "Sample Artist"
-   }
-  ],
-  "clip": [
-   {
-    "id": "title",
-    "inside": true,
-    "over": false
-   },
-   {
-    "id": "artist",
-    "inside": true,
-    "over": false
-   }
-  ],
-  "dancers": [
-   {
-    "clip": "whirl",
-    "drive": 1,
-    "frame": 433.7
-   }
-  ],
-  "errors": []
- },
- {
-  "style": "echoline",
-  "number": 37,
-  "shot": "paused",
-  "state": "idle",
-  "src": "simulated",
-  "frames": 248,
-  "avg": 14.814112903370011,
-  "p95": 19.5,
-  "art": [
-   {
-    "on": true,
-    "ph": false
-   }
-  ],
-  "fit": [
-   {
-    "id": "title",
-    "mode": "one-line",
-    "lines": 1,
-    "text": "Neon Skyline (Sample)"
-   },
-   {
-    "id": "artist",
-    "mode": "one-line",
-    "lines": 1,
-    "text": "Sample Artist"
-   }
-  ],
-  "clip": [
-   {
-    "id": "title",
-    "inside": true,
-    "over": false
-   },
-   {
-    "id": "artist",
-    "inside": true,
-    "over": false
-   }
-  ],
-  "dancers": [
-   {
-    "clip": "bounce",
-    "drive": 0,
-    "frame": 0
-   }
-  ],
-  "errors": []
- },
- {
-  "style": "echoline",
-  "number": 37,
-  "shot": "portrait",
-  "state": "groove",
-  "src": "phone-fft",
-  "frames": 245,
-  "avg": 31.573877551300185,
-  "p95": 39.69999999552965,
+  "frames": 156,
+  "avg": 45.8961538459437,
+  "p95": 62.899999998509884,
   "art": [
    {
     "on": true,
@@ -1234,7 +1084,7 @@
    {
     "clip": "groove",
     "drive": 0.7,
-    "frame": 208.6
+    "frame": 166.4
    }
   ],
   "errors": []
@@ -1242,12 +1092,12 @@
  {
   "style": "echoline",
   "number": 37,
-  "shot": "portrait-drop",
+  "shot": "drop",
   "state": "drop",
   "src": "phone-fft",
   "frames": 300,
-  "avg": 43.269666666885215,
-  "p95": 66.60000000149012,
+  "avg": 44.94800000006954,
+  "p95": 66.69999999552965,
   "art": [
    {
     "on": true,
@@ -1284,7 +1134,157 @@
    {
     "clip": "whirl",
     "drive": 1,
-    "frame": 432.7
+    "frame": 412.2
+   }
+  ],
+  "errors": []
+ },
+ {
+  "style": "echoline",
+  "number": 37,
+  "shot": "paused",
+  "state": "idle",
+  "src": "simulated",
+  "frames": 224,
+  "avg": 17.920089285521367,
+  "p95": 23.700000002980232,
+  "art": [
+   {
+    "on": true,
+    "ph": false
+   }
+  ],
+  "fit": [
+   {
+    "id": "title",
+    "mode": "one-line",
+    "lines": 1,
+    "text": "Neon Skyline (Sample)"
+   },
+   {
+    "id": "artist",
+    "mode": "one-line",
+    "lines": 1,
+    "text": "Sample Artist"
+   }
+  ],
+  "clip": [
+   {
+    "id": "title",
+    "inside": true,
+    "over": false
+   },
+   {
+    "id": "artist",
+    "inside": true,
+    "over": false
+   }
+  ],
+  "dancers": [
+   {
+    "clip": "bounce",
+    "drive": 0,
+    "frame": 0
+   }
+  ],
+  "errors": []
+ },
+ {
+  "style": "echoline",
+  "number": 37,
+  "shot": "portrait",
+  "state": "groove",
+  "src": "phone-fft",
+  "frames": 182,
+  "avg": 44.624725274700715,
+  "p95": 62.899999998509884,
+  "art": [
+   {
+    "on": true,
+    "ph": false
+   }
+  ],
+  "fit": [
+   {
+    "id": "title",
+    "mode": "one-line",
+    "lines": 1,
+    "text": "Neon Skyline (Sample)"
+   },
+   {
+    "id": "artist",
+    "mode": "one-line",
+    "lines": 1,
+    "text": "Sample Artist"
+   }
+  ],
+  "clip": [
+   {
+    "id": "title",
+    "inside": true,
+    "over": false
+   },
+   {
+    "id": "artist",
+    "inside": true,
+    "over": false
+   }
+  ],
+  "dancers": [
+   {
+    "clip": "groove",
+    "drive": 0.79,
+    "frame": 199.6
+   }
+  ],
+  "errors": []
+ },
+ {
+  "style": "echoline",
+  "number": 37,
+  "shot": "portrait-drop",
+  "state": "drop",
+  "src": "phone-fft",
+  "frames": 300,
+  "avg": 51.805999999990064,
+  "p95": 73.39999999850988,
+  "art": [
+   {
+    "on": true,
+    "ph": false
+   }
+  ],
+  "fit": [
+   {
+    "id": "title",
+    "mode": "one-line",
+    "lines": 1,
+    "text": "Neon Skyline (Sample)"
+   },
+   {
+    "id": "artist",
+    "mode": "one-line",
+    "lines": 1,
+    "text": "Sample Artist"
+   }
+  ],
+  "clip": [
+   {
+    "id": "title",
+    "inside": true,
+    "over": false
+   },
+   {
+    "id": "artist",
+    "inside": true,
+    "over": false
+   }
+  ],
+  "dancers": [
+   {
+    "clip": "whirl",
+    "drive": 1,
+    "frame": 412.5
    }
   ],
   "errors": []
@@ -1295,9 +1295,9 @@
   "shot": "groove",
   "state": "groove",
   "src": "phone-fft",
-  "frames": 120,
-  "avg": 62.97416666677842,
-  "p95": 98,
+  "frames": 117,
+  "avg": 63.30854700830503,
+  "p95": 95,
   "art": [
    {
     "on": true,
@@ -1333,13 +1333,13 @@
   "dancers": [
    {
     "clip": "twist",
-    "drive": 0.77,
-    "frame": 128.3
+    "drive": 0.79,
+    "frame": 129.5
    },
    {
     "clip": "lambada",
-    "drive": 0.77,
-    "frame": 233.2
+    "drive": 0.79,
+    "frame": 235.4
    }
   ],
   "errors": []
@@ -1350,9 +1350,9 @@
   "shot": "drop",
   "state": "drop",
   "src": "phone-fft",
-  "frames": 210,
-  "avg": 80.21952380960187,
-  "p95": 91.70000000298023,
+  "frames": 241,
+  "avg": 69.13609958480255,
+  "p95": 84.89999999850988,
   "art": [
    {
     "on": true,
@@ -1387,14 +1387,14 @@
   ],
   "dancers": [
    {
-    "clip": "whirl",
+    "clip": "bounce",
     "drive": 1,
-    "frame": 245
+    "frame": 284.2
    },
    {
-    "clip": "patch",
+    "clip": "groove",
     "drive": 1,
-    "frame": 399.8
+    "frame": 453.6
    }
   ],
   "errors": []
@@ -1405,9 +1405,9 @@
   "shot": "paused",
   "state": "idle",
   "src": "simulated",
-  "frames": 103,
-  "avg": 41.39611650554879,
-  "p95": 46.80000000447035,
+  "frames": 124,
+  "avg": 34.48387096804236,
+  "p95": 49.79999999701977,
   "art": [
    {
     "on": true,
@@ -1460,9 +1460,9 @@
   "shot": "portrait",
   "state": "groove",
   "src": "phone-fft",
-  "frames": 180,
-  "avg": 46.12444444435338,
-  "p95": 53.5,
+  "frames": 139,
+  "avg": 61.47697841681594,
+  "p95": 73.79999999701977,
   "art": [
    {
     "on": true,
@@ -1498,13 +1498,13 @@
   "dancers": [
    {
     "clip": "whirl",
-    "drive": 0.79,
-    "frame": 187.7
+    "drive": 0.75,
+    "frame": 161.4
    },
    {
     "clip": "patch",
-    "drive": 0.79,
-    "frame": 323.4
+    "drive": 0.75,
+    "frame": 282
    }
   ],
   "errors": []
@@ -1515,9 +1515,9 @@
   "shot": "portrait-drop",
   "state": "drop",
   "src": "phone-fft",
-  "frames": 300,
-  "avg": 51.72133333360156,
-  "p95": 61.19999999552965,
+  "frames": 245,
+  "avg": 70.55551020408771,
+  "p95": 92.5,
   "art": [
    {
     "on": true,
@@ -1554,12 +1554,12 @@
    {
     "clip": "bounce",
     "drive": 1,
-    "frame": 351
+    "frame": 296
    },
    {
     "clip": "groove",
     "drive": 1,
-    "frame": 540.1
+    "frame": 470.4
    }
   ],
   "errors": []
