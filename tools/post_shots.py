@@ -8,7 +8,8 @@ SH = f'{ROOT}/screenshots'; PV = f'{ROOT}/public/previews'
 NAMES = [('card','Neon Card'),('chrome','Chrome Glass'),('vinyl','Vinyl Spin'),('spectrum','Spectrum Bar'),('glitch','Cyber Glitch'),('minimal','Minimal Lower-Third'),('pulse','Aurasonic Pulse'),('ticker','Ticker'),
          ('splash','Paint Splash'),('waveform','Neon Waveform'),('drip','Liquid Drip'),('hex','Hex Tunnel'),('warp','Warp Burst'),('suit','Neon Suit'),('duo','Electric Duo'),
          ('fiber','Fiber Vortex'),('ember','Ember Smoke'),('cube','Holo Cube'),('cloud','Pixel Cloud'),('hologram','Hologram Dancer'),('shadow','Shadow Dance'),('city','Bass City'),
-         ('orbit','Planet Orbit'),('led','LED Marquee'),('metal','Liquid Metal'),('aurora','Aurora Veil'),('shards','Prism Shards'),('flow','Cover Flow 3D')]
+         ('orbit','Planet Orbit'),('led','LED Marquee'),('metal','Liquid Metal'),('aurora','Aurora Veil'),('shards','Prism Shards'),('flow','Cover Flow 3D'),
+         ('echocard','Time Echo Card'),('echowave','Echo Waveform Ticker'),('echoburst','Echo Radial Burst'),('echovinyl','Echo Vinyl')]
 os.makedirs(PV, exist_ok=True)
 # thumbnails: composite on the checker the settings page already shows -> keep alpha-free dark bg
 for n,_ in NAMES:

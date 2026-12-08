@@ -97,7 +97,12 @@ const OV=[
 ['metal','Liquid Metal','Raymarched chrome blob that melts and splits with the bass, next to chrome lettering.',880,340],
 ['aurora','Aurora Veil','Layered northern-light curtains with parallax depth over a wide, calm title banner.',1600,260],
 ['shards','Prism Shards','The cover shattered into floating glass shards with iridescent edges; re-forms on new songs.',900,420],
-['flow','Cover Flow 3D','3D shelf of your last songs with mirror reflections; the new cover swings in.',1100,380]];
+['flow','Cover Flow 3D','3D shelf of your last songs with mirror reflections; the new cover swings in.',1100,380],
+// ---- Time Echo pack: 4 audio-reactive styles (4D ghost trails); add ?layout=portrait for 9:16 ----
+['echocard','Time Echo Card','Dark glass Now Playing card: cover with stacked echo frames, two-tone title, sparking progress bar.',960,340],
+['echowave','Echo Waveform Ticker','Spiky cyan spectrum with a violet reflection and trailing echoes; ARTIST — TITLE scrolls through the bar.',1280,420],
+['echoburst','Echo Radial Burst','Starfield lens with the cover in the centre, a dense ring of FFT spikes and echo rings.',1000,720],
+['echovinyl','Echo Vinyl','Sleeve slides out, the record spins with playback, rim arcs leave echo trails, grooves ripple with the bass.',1340,560]];
 let CFG=null,INFO=null;
 const base=()=>`http://localhost:${INFO?INFO.port:location.port}`;
 function ovUrl(id){const p=new URLSearchParams();const th=$('oTheme').value,co=$('oColors').value;/* only add what differs from saved defaults */return `${base()}/overlay/${id}`}

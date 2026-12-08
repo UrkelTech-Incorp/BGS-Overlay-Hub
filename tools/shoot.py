@@ -9,7 +9,9 @@ SIZES = {'card': (640, 240), 'chrome': (760, 220), 'vinyl': (820, 340), 'spectru
          'glitch': (780, 240), 'minimal': (960, 160), 'pulse': (620, 620), 'ticker': (1920, 72), 'splash': (960, 340), 'waveform': (960, 340), 'drip': (900, 260), 'hex': (800, 300), 'warp': (860, 300), 'suit': (1020, 400), 'duo': (1140, 400),
          # Depth pack
          'fiber': (560, 640), 'ember': (1100, 320), 'cube': (780, 300), 'cloud': (960, 420), 'hologram': (620, 560), 'shadow': (1280, 340), 'city': (1100, 420),
-         'orbit': (640, 640), 'led': (1280, 250), 'metal': (880, 340), 'aurora': (1600, 260), 'shards': (900, 420), 'flow': (1100, 380)}
+         'orbit': (640, 640), 'led': (1280, 250), 'metal': (880, 340), 'aurora': (1600, 260), 'shards': (900, 420), 'flow': (1100, 380),
+         # Time Echo pack
+         'echocard': (960, 340), 'echowave': (1280, 420), 'echoburst': (1000, 720), 'echovinyl': (1340, 560)}
 DEPTH_GL = {'fiber', 'ember', 'cloud', 'hologram', 'shadow', 'city', 'orbit', 'metal', 'aurora', 'shards'}
 THEMES = {'pulse': 'aurasonic'}
 def post(path, body):

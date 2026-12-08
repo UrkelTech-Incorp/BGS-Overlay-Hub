@@ -237,7 +237,8 @@ test('Pulse is the reference integration: engine API, flags at the top, ?debug l
 test('dimension-tiers doc covers the other 27 styles with a 4D line, a full 5D table and a 6D line', () => {
   const { OVERLAYS } = require('../src/hub');
   const doc = fs.readFileSync(path.join(__dirname, '..', 'docs', 'DIMENSION-TIERS.md'), 'utf8');
-  const others = OVERLAYS.filter((o) => o !== 'pulse'); assert.equal(others.length, 27);
+  // the original 28 styles (the Time Echo pack, 29-32, is built on the engine from the start)
+  const others = OVERLAYS.slice(0, 28).filter((o) => o !== 'pulse'); assert.equal(others.length, 27);
   for (const id of others) {
     const m = doc.match(new RegExp('### \\d+\\. [^\\n]*`/overlay/' + id + '`[\\s\\S]*?(?=\\n### |$)')); assert.ok(m, 'section for ' + id);
     const sec = m[0]; assert.match(sec, /\*\*4D\*\*/, id + ' 4D'); assert.match(sec, /\*\*6D\*\*/, id + ' 6D');

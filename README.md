@@ -2,7 +2,7 @@
 **BGS || Aurasonic || Visual Core** · Blu-BGS Studios
 
 Your own "now playing" overlays for OBS, replacing the third-party music.omegadev.xyz one.
-28 styles (the original 15 plus the 13-style **Depth pack** of 3D overlays), all transparent, all reading the same live song info. The song can come from:
+32 styles (the original 15, the 13-style **Depth pack** of 3D overlays and the 4-style **Time Echo pack**), all transparent, all reading the same live song info. The song can come from:
 
 | # | Source | How it works |
 |---|--------|--------------|
@@ -97,6 +97,26 @@ Tips for the Depth pack:
 - **Calmer motion:** `motion=reduced` slows camera moves, turns off flicker, glitches and flashes, and damps the beat effects. With no setting it follows Windows' "Show animations" / reduce-motion setting; `motion=full` forces full motion.
 - Hologram Dancer and Shadow Dance use the same CC0 3D model and CMU motion capture as Neon Suit (credits below), so they need OBS's browser-source hardware acceleration (on by default).
 - Cover Flow 3D builds its shelf from the songs played while the overlay is open. Until then the empty slots show the branded BGS placeholder.
+
+### Time Echo pack: 4 audio-reactive overlays (new in v1.4.0)
+
+Based on the "Time Echo" concept art and built on the dimension engine: every one leaves **4D ghost trails** (the echo), knows the song state (**5D**) and glows by motion (**6D**). Brand colours only (#101923, #087FCB, #35C8FF, #7846D8, #B43EAD), fonts Bebas Neue, Rajdhani, Orbitron and Inter, transparent background, the live cover with the same 0.8 s crossfade and branded placeholder as the other styles. They react to the real spectrum (Aurasonic phone or PC audio) and go near-still when paused. Numbers continue the gallery (`screenshots/gallery.png`).
+
+| # | Style | What it looks like | OBS URL | OBS size (16:9) | 9:16 size |
+|---|---|---|---|---|---|
+| 29 | Time Echo Card | Dark glass card with a cyan-to-violet neon edge and corner spark bursts; the cover tile leaves stacked echo frames, two-tone title, pill progress bar with a sparking white playhead, waveform ticks around the edge, bokeh behind | `/overlay/echocard` | 960 × 340 | 600 × 880 |
+| 30 | Echo Waveform Ticker | Spiky cyan spectrum over a blue-violet mirrored reflection with trailing echo outlines; `ARTIST — TITLE` scrolls through a thin bar with the cover icon, particles rise from the peaks | `/overlay/echowave` | 1280 × 420 | 720 × 960 |
+| 31 | Echo Radial Burst | Starfield lens: the cover in a dark eye with cyan rings, a dense ring of white / pink / violet / cyan FFT spikes, echo rings, a blue light streak; spaced title below | `/overlay/echoburst` | 1000 × 720 | 720 × 1000 |
+| 32 | Echo Vinyl | The sleeve slides out to the left (live cover, dark inner sleeve), the record spins at 33⅓ while playing and stops on pause, rim arcs leave echo trails, grooves ripple with the bass, chrome tonearm with a wisp of smoke | `/overlay/echovinyl` | 1340 × 560 | 720 × 1100 |
+
+Options for these four:
+- `layout=portrait` (9:16) or `layout=landscape` (16:9). Default `auto` picks portrait when the browser source is taller than wide, so a 1080 × 1920 source just works.
+- `d4=0`, `d5=0`, `d6=0` turn a dimension tier off, `debug` shows the live song state, `quality=full` pins full quality.
+- `panel=0` (Waveform Ticker and Radial Burst) removes the dark backdrop behind the spectrum / starfield.
+- `rpm=45` (Vinyl) spins faster, `warm=1` (Vinyl) brings back a subtle orange rim arc (by default it is #B43EAD to keep the brand colours).
+- `dpr=1` draws lighter on the GPU (default follows the source size, capped at 2), plus the usual `scale`, `pos`, `speed`, `pause`, `badge` and `motion=reduced`.
+
+Previews: `previews/time-echo/contact-sheet.png` and `previews/time-echo/<style>-<groove|drop|paused|portrait>.png`, frame times in `previews/time-echo/frame-times.json` (`python3 tools/shoot_time_echo.py` rebuilds them).
 
 ### Options you can add to any overlay URL
 Add `?` for the first option and `&` between more:
@@ -225,21 +245,22 @@ The hub keeps one copy of the **current track's cover** and serves it to every o
 
 ```
 npm install        # only needed if you re-download the source (ws is bundled in the zip)
-npm test           # 105 tests (incl. the PC audio DSP, source arbitration and helper protocol): selection, normalization, WebSocket broadcast, Last.fm/Spotify parsing (mocked HTTP), Windows media parsing, mocap/model/three.js bundle, Depth-pack pages (registered, local-only assets)
+npm test           # 108 tests (incl. the PC audio DSP, source arbitration, helper protocol and the Time Echo pack): selection, normalization, WebSocket broadcast, Last.fm/Spotify parsing (mocked HTTP), Windows media parsing, mocap/model/three.js bundle, Depth-pack pages (registered, local-only assets)
 npm run demo       # sample songs, no Windows needed
 tools/verify-csharp-dsp.sh                          # needs Mono (mcs): compiles windows/pc-audio.cs as C# 5 and checks its FFT/bins/AGC/beat output against src/audio/pcdsp.js
 node tools/feed-audio.js 7788 groove:30 [pc-audio]    # synthetic feeder: pretends to be the phone, or the PC audio source with the 3rd argument
 python3 tools/shoot.py && python3 tools/post_shots.py   # regenerate screenshots (needs Playwright + Chrome)
+python3 tools/shoot_time_echo.py                      # Time Echo pack previews + frame times + contact sheet in previews/time-echo/
 python3 tools/shoot_1080p.py                          # regenerate previews/1080p/*.png (1920x1080, transparent) + previews/new-styles-contact-sheet.png
 python3 tools/make_sample_covers.py                   # re-draw the SAMPLE covers + BGS placeholder in public/samples/
 python3 tools/record_dance.py suit duo --secs 9          # render screenshots/dance-*.mp4 (virtual clock, 30 fps)
 python3 tools/mocap/bake.py /path/to/cmu-bvh             # re-bake public/mocap/clips.json from CMU BVH files
 ```
-Layout: `src/` hub (Node, only dependency `ws`), `windows/smtc.ps1` Windows media reader (Windows PowerShell 5.1), `windows/pc-audio.ps1` + `windows/pc-audio.cs` PC audio spectrum (WASAPI loopback, compiled by Windows itself, no binaries), `src/audio/` (`pcdsp.js` reference DSP, `arbiter.js` feed selection), `public/overlays/*.html` the 28 overlays, `public/lib/hub.js` shared runtime (WebSocket, colour extraction, simulated/real audio, marquee, transitions). The Depth pack adds `public/lib/fx.js` (resolution / devicePixelRatio scaling, reduced motion, song history), `public/lib/depth3d.js` (three.js helpers: transparent renderer, additive blending that keeps OBS alpha, album-art textures, noise) and `public/lib/depth.css`. `public/lib/neon-dance.js` is the 3D dance engine: it retargets the mocap onto the rig (bone-direction retargeting, pelvis and chest frames, two-bone IK for joined hands), plays the dance with beat time-warp and crossfades, and renders the neon look (inverted-hull contour, fresnel rim, UnrealBloom, mirrored floor reflection). three.js r170 is bundled in `public/vendor/three` (MIT), so nothing loads from the internet.
+Layout: `src/` hub (Node, only dependency `ws`), `windows/smtc.ps1` Windows media reader (Windows PowerShell 5.1), `windows/pc-audio.ps1` + `windows/pc-audio.cs` PC audio spectrum (WASAPI loopback, compiled by Windows itself, no binaries), `src/audio/` (`pcdsp.js` reference DSP, `arbiter.js` feed selection), `public/overlays/*.html` the 32 overlays, `public/lib/hub.js` shared runtime (WebSocket, colour extraction, simulated/real audio, marquee, transitions). The Depth pack adds `public/lib/fx.js` (resolution / devicePixelRatio scaling, reduced motion, song history), `public/lib/depth3d.js` (three.js helpers: transparent renderer, additive blending that keeps OBS alpha, album-art textures, noise) and `public/lib/depth.css`. The Time Echo pack adds `public/lib/time-echo.js` / `time-echo.css` (16:9 / 9:16 layouts, engine setup, glow sprites, sparks). `public/lib/neon-dance.js` is the 3D dance engine: it retargets the mocap onto the rig (bone-direction retargeting, pelvis and chest frames, two-bone IK for joined hands), plays the dance with beat time-warp and crossfades, and renders the neon look (inverted-hull contour, fresnel rim, UnrealBloom, mirrored floor reflection). three.js r170 is bundled in `public/vendor/three` (MIT), so nothing loads from the internet.
 
 **Honesty note:** the 3D dancers and the 13 Depth-pack styles were rendered and checked here with a software GPU (SwiftShader) in headless Chrome, not on a real graphics card or inside OBS. They are built for 60 fps on a mid-range PC (3 dancers, a few hundred draw calls, bloom at ≤1.5× pixel ratio). If OBS stutters, add `dpr=1&bloom=0.5`. The Windows-media reader (`windows/smtc.ps1`), the PC audio helper (`windows/pc-audio.ps1` / `.cs`) and the Windows batch scripts could only be tested here without a real Windows PC. For PC audio the DSP is verified (C# compiled and run under Mono against the JS reference) and the hub side is tested with a simulated helper, but the real WASAPI loopback capture needs a first run on your PC. The "Spotify" and "Last.fm" steps were tested against mocked servers only. Use the **Send a sample song** button first to confirm OBS is wired, then check each source's status dot on the settings page.
 
-Style credits: Paint Splash, Neon Waveform, Liquid Drip, Hex Tunnel, Warp Burst, Neon Suit and Electric Duo are inspired by the reference images Tee supplied (see `refs/`). Neon Suit is from pin.it/6VRgFpmWa (a video, saved as `refs/pin-6.mp4`: LED fedora / suit performer with orange backup dancers). Electric Duo is from pin.it/3wHv3CtnK (a video, saved as `refs/pin-7.mp4`: two neon cowboy-hat dancers holding hands). Depth pack: Fiber Vortex is inspired by pin.it/2b4tvfDaX (`refs/pin-4.jpg`, the light-string funnel) and Ember Smoke by pin.it/6mYZR87bO (`refs/pin-2.jpg`, the rainbow smoke off a match); Hologram Dancer and Shadow Dance take the real-dancer idea from the two dancer videos. The other ten are new designs in the same neon, video-like spirit. Fonts: Inter, Michroma, JetBrains Mono, Orbitron, Rajdhani (open fonts, bundled).
+Style credits: Paint Splash, Neon Waveform, Liquid Drip, Hex Tunnel, Warp Burst, Neon Suit and Electric Duo are inspired by the reference images Tee supplied (see `refs/`). Neon Suit is from pin.it/6VRgFpmWa (a video, saved as `refs/pin-6.mp4`: LED fedora / suit performer with orange backup dancers). Electric Duo is from pin.it/3wHv3CtnK (a video, saved as `refs/pin-7.mp4`: two neon cowboy-hat dancers holding hands). Depth pack: Fiber Vortex is inspired by pin.it/2b4tvfDaX (`refs/pin-4.jpg`, the light-string funnel) and Ember Smoke by pin.it/6mYZR87bO (`refs/pin-2.jpg`, the rainbow smoke off a match); Hologram Dancer and Shadow Dance take the real-dancer idea from the two dancer videos. The other ten are new designs in the same neon, video-like spirit. Time Echo pack: Time Echo Card, Echo Waveform Ticker, Echo Radial Burst and Echo Vinyl are based on Tee's "Time Echo" concept art. Fonts: Inter, Michroma, JetBrains Mono, Orbitron, Rajdhani, Bebas Neue (open fonts under the SIL Open Font License, bundled).
 
 ### 3D model and motion-capture credits
 - **Dancer model:** "Business Man" by **Quaternius**, public domain **CC0 1.0** (https://poly.pizza/m/JFrLIKqvCH, file `public/models/business-man.glb`, unmodified). The hats, belt, buckle, soles, cuffs and lapel strips are generated in code.

@@ -1,0 +1,138 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>BGS Overlay · Echo Radial Burst</title>
+<link rel="stylesheet" href="/lib/base.css"><link rel="stylesheet" href="/lib/time-echo.css">
+<style>
+/* 31. ECHO RADIAL BURST — starfield, dark lens with the live cover, dense ring of FFT spikes. */
+#cvS{z-index:1}#cvR{z-index:2}.grp{position:absolute;inset:0;z-index:3}
+.disc{border-radius:50%;overflow:hidden;background:#101923;box-shadow:0 0 0 3px #101923,0 0 0 4.5px rgba(53,200,255,.85),0 0 34px rgba(53,200,255,.55),0 0 80px rgba(120,70,216,.45);will-change:transform}
+.disc::after{content:"";position:absolute;inset:0;border-radius:50%;pointer-events:none;background:radial-gradient(circle at 50% 50%,transparent 54%,rgba(16,25,35,.55) 78%,rgba(16,25,35,.92) 100%),linear-gradient(140deg,rgba(255,255,255,.30),transparent 38%)}
+.ttl{text-align:center;font:700 30px/1.3 Orbitron,Inter;letter-spacing:.38em;text-transform:uppercase;padding-left:.38em}
+.ttl .mq-in{background:linear-gradient(90deg,#35C8FF,#7846D8 62%,#B43EAD);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 10px rgba(53,200,255,.45))}
+.art{text-align:center;font:600 20px/1.3 Rajdhani,Inter;letter-spacing:.24em;text-transform:uppercase;color:rgba(201,241,255,.82);margin-top:8px}
+.meta{text-align:center;font:600 11px/1 Orbitron,Inter;letter-spacing:.34em;color:rgba(53,200,255,.75);margin-top:12px}
+.te-portrait .ttl{font-size:34px}.te-portrait .art{font-size:23px}
+.grp.t-out .disc{animation:dout .3s forwards}.grp.t-out .txt{opacity:0;transition:opacity .3s}
+.grp.t-in .disc{animation:din .9s var(--ease)}.grp.t-in .txt{animation:tin .8s .1s var(--ease) backwards}
+@keyframes dout{to{transform:scale(.55);opacity:0}}@keyframes din{from{transform:scale(1.4);opacity:0;filter:blur(8px)}}@keyframes tin{from{opacity:0;letter-spacing:.8em}}
+</style></head><body>
+<div id="dimdbg"></div>
+<div id="stage" data-w="1000" data-h="720"><div class="root paused-dim">
+ <canvas id="cvS" class="te-cv"></canvas><canvas id="cvR" class="te-cv"></canvas>
+ <div id="grp" class="grp">
+  <div class="disc te-abs" id="disc"><img alt=""></div>
+  <div class="txt te-abs" id="txt"><div class="ttl mq-box" id="title"></div><div class="art mq-box" id="artist"></div><div class="meta"><span id="badge"></span> &nbsp;·&nbsp; <span id="cur"></span> / <span id="dur"></span></div></div>
+ </div>
+ <div class="te-idle" id="idle">NO MUSIC PLAYING</div>
+</div></div>
+<script src="/lib/hub.js"></script><script src="/lib/bgs-dimension-engine.js"></script><script src="/lib/time-echo.js"></script><script>
+/* =====================================================================================
+   31. ECHO RADIAL BURST — BGS Dimension Engine style (4D / 5D / 6D)
+   DIMENSION FLAGS: ?d4=0 ?d5=0 ?d6=0 per OBS source, ?debug state label, ?layout=portrait|landscape,
+   ?panel=0 removes the dark starfield backdrop.
+   4D TIME ECHO   5 past spike contours trail as fading violet rings; the last kick's contour
+                  expands outward (echo)
+   5D AWARENESS   behaviour table below (reach, density, spin, brightness, burst)
+   6D PHASE LIGHT spike tips glow warm #B43EAD while extending, cool #35C8FF while retracting
+   ===================================================================================== */
+const DIM_FLAGS = { enable4D: true, enable5D: true, enable6D: true };
+const BURST_BEHAVIOR = {
+  intro:     { reach: 0.62, density: 0.5,  spin: 0.008, bright: 0.8,  streak: 0.7, burst: 0, antReach: 0.1 },
+  groove:    { reach: 1.00, density: 1,    spin: 0.014, bright: 1.0,  streak: 1.0, burst: 0, antReach: 0.12 },
+  build:     { reach: 1.10, density: 1,    spin: 0.026, bright: 1.1,  streak: 1.1, burst: 0, antReach: 0.4 },
+  drop:      { reach: 1.40, density: 1,    spin: 0.040, bright: 1.35, streak: 1.5, burst: 1, antReach: 0 },
+  breakdown: { reach: 0.45, density: 0.75, spin: 0.006, bright: 0.8,  streak: 0.7, burst: 0, antReach: 0.1 },
+  outro:     { reach: 0.70, density: 0.75, spin: 0.008, bright: 0.85, streak: 0.8, burst: 0, antReach: 0 },
+  idle:      { reach: 0.18, density: 1,    spin: 0,     bright: 0.5,  streak: 0.5, burst: 0, antReach: 0 }
+};
+BGS.pageTheme = 'aurasonic';
+const $ = BGS.$, TE = TimeEcho, C = TE.C, TAU = TE.TAU, rgba = TE.rgba;
+const sx = $('cvS').getContext('2d'), rx = $('cvR').getContext('2d');
+const N = 160, COLS = [C.white, C.magenta, C.violet, C.cyan];
+const grpOf = new Uint8Array(N); for (let i = 0; i < N; i++) grpOf[i] = (i * 7 + ((TE.hash(i) * 4) | 0)) % 4;
+let L = null, stars = [];
+const place = (el, x, y, w, h) => { el.style.left = x + 'px'; el.style.top = y + 'px'; if (w != null) el.style.width = w + 'px'; if (h != null) el.style.height = h + 'px'; };
+function onLayout(W, H, portrait) {
+  L = portrait ? { cx: W / 2, cy: 430, rd: 104, amp: 150, ty: 790 } : { cx: W / 2, cy: 318, rd: 96, amp: 140, ty: 594 };
+  L.ri = L.rd + 26;
+  place($('disc'), L.cx - L.rd, L.cy - L.rd, L.rd * 2, L.rd * 2); place($('txt'), 40, L.ty, W - 80);
+  $('idle').style.top = (L.ty - 34) + 'px';
+  stars = []; for (let i = 0; i < 170; i++) { const a = TE.hash(i) * TAU, r = Math.sqrt(TE.hash(i + 300)) * Math.max(W, H) * 0.62; stars.push({ x: L.cx + Math.cos(a) * r * 1.25, y: L.cy + Math.sin(a) * r * 0.85, s: 0.5 + TE.hash(i + 600) * 1.4, a: 0.25 + TE.hash(i + 900) * 0.6, ph: TE.hash(i + 1200) * TAU, c: i % 9 === 0 ? C.cyan : i % 13 === 0 ? C.magenta : C.ice }); }
+  // static backdrop: dark lens-shaped vignette (+ the faint thin circles)
+  const dpr = TE.dpr; sx.setTransform(dpr, 0, 0, dpr, 0, 0); sx.clearRect(0, 0, W, H);
+  if (BGS.flag('panel', true)) { const R = Math.max(W, H) * 0.62, g = sx.createRadialGradient(L.cx, L.cy, 0, L.cx, L.cy, R); g.addColorStop(0, 'rgba(16,25,35,.88)'); g.addColorStop(0.55, 'rgba(16,25,35,.6)'); g.addColorStop(1, 'rgba(16,25,35,0)'); sx.fillStyle = g; sx.fillRect(0, 0, W, H); }
+  sx.lineWidth = 1; for (const [r, a] of [[L.ri + L.amp + 34, 0.2], [L.ri + L.amp + 70, 0.13], [L.ri + L.amp + 112, 0.08]]) { sx.beginPath(); sx.arc(L.cx, L.cy, r, 0, TAU); sx.strokeStyle = rgba(C.cyan, a); sx.stroke(); }
+}
+const D = TE.setup({ land: [1000, 720], port: [720, 1000], canvases: ['cvS', 'cvR'], onLayout, behavior: BURST_BEHAVIOR, flags: DIM_FLAGS,
+  engine: () => ({ center: [L.cx, L.cy], kickRadius: 360, kickStrength: 380, maxElements: 192, ghostSpacingMs: 60, echoMs: 1200, phaseSpeedRef: 420 }) });
+const tips = []; for (let i = 0; i < N; i++) tips.push(D.registerElement('spike' + i, { mode: 'trail+phase', params: { phase: 'value', echo: true, speedRef: 420 } }));
+const len = new Float32Array(N), ang = new Float32Array(N);
+let rot = -Math.PI / 2, extra = 0, ringT = [], dropT = -1e9, ringRot = 0;
+D.onKick(() => { ringT.push(performance.now()); if (ringT.length > 8) ringT.shift(); });
+D.onStateChange((s) => { if (s === 'drop') { extra += TAU / 4; dropT = performance.now(); } });
+
+TE.frame((dt, now) => {
+  if (!L) return; const W = TE.W, H = TE.H, dpr = TE.dpr, CX = L.cx, CY = L.cy, RI = L.ri;
+  D.update(dt);
+  const B = D.getBehavior(), mo = D.getMotion(), pulse = D.getPulse(), spec = D.getSpectrum(), ant = D.getAnticipation(), fr = BGS.progress().frac;
+  const st = Math.min(extra, extra * (1 - Math.exp(-dt / 280))); extra -= st;
+  rot += B.spin * TAU * dt / 1000 * mo * TE.speed + st; ringRot -= 0.03 * dt / 1000 * mo;
+  const reach = B.reach * (1 + B.antReach * ant);
+  for (let i = 0; i < N; i++) {
+    const m = i < N / 2 ? i : N - 1 - i, f = m / (N / 2), v = TE.specAt(spec, f * 0.92);
+    len[i] = 3 + Math.pow(v, 0.85) * L.amp * reach * (0.62 + 0.38 * TE.hash(i * 3.1)) * (i % 2 ? 1 : 0.86);
+    ang[i] = rot + i / N * TAU; const r = RI + len[i];
+    D.set(tips[i], CX + Math.cos(ang[i]) * r, CY + Math.sin(ang[i]) * r, len[i]);
+  }
+  D.commit();
+  $('disc').style.transform = `scale(${(1 + pulse * 0.045).toFixed(4)})`;
+  const accent = D.mixAccent(C.violet), br = Math.min(1.6, B.bright + 0.5 * ant);
+  rx.setTransform(dpr, 0, 0, dpr, 0, 0); rx.clearRect(0, 0, W, H);
+  // twinkling stars (near-still when idle)
+  for (const s of stars) { const tw = 0.55 + 0.45 * Math.sin(now * 0.0016 * mo + s.ph); rx.fillStyle = rgba(s.c, s.a * (0.5 + 0.5 * tw)); rx.fillRect(s.x, s.y, s.s, s.s); }
+  // soft horizontal blue light streak behind
+  rx.save(); rx.globalCompositeOperation = 'lighter'; rx.translate(CX, CY); rx.scale(1, 0.075);
+  const sr = W * 0.5, sg = rx.createRadialGradient(0, 0, 0, 0, 0, sr), sa = (0.32 + 0.22 * pulse + 0.15 * ant) * B.streak * (0.4 + 0.6 * mo);
+  sg.addColorStop(0, rgba(C.ice, Math.min(1, sa * 1.3))); sg.addColorStop(0.18, rgba(C.cyan, sa)); sg.addColorStop(0.5, rgba(C.blue, sa * 0.45)); sg.addColorStop(1, rgba(C.blue, 0));
+  rx.fillStyle = sg; rx.fillRect(-sr, -sr, sr * 2, sr * 2); rx.restore();
+  rx.save(); rx.translate(CX, CY); rx.lineCap = 'round';
+  // rotating dashed outline with ticks
+  rx.save(); rx.rotate(ringRot); rx.setLineDash([2, 10]); rx.beginPath(); rx.arc(0, 0, RI + L.amp + 52, 0, TAU); rx.strokeStyle = rgba(C.cyan, 0.32); rx.lineWidth = 2; rx.stroke(); rx.setLineDash([]); rx.restore();
+  // kick rings
+  const pnow = performance.now(); ringT = ringT.filter((t) => pnow - t < 1500);
+  for (const t of ringT) { const k = (pnow - t) / 1500; rx.beginPath(); rx.arc(0, 0, L.rd + 30 + k * 230, 0, TAU); rx.strokeStyle = rgba(TE.mix(C.cyan, accent, k), (1 - k) * 0.6 * mo); rx.lineWidth = 3 * (1 - k) + 0.6; rx.stroke(); }
+  // drop burst halo
+  const bk = (pnow - dropT) / 900;
+  if (B.burst > 0.01 || bk < 1) { const a = Math.max(B.burst * 0.3, bk < 1 ? (1 - bk) * 0.85 : 0) * mo, hr = RI + L.amp * 0.8 + (bk < 1 ? bk * 120 : 0); rx.beginPath(); rx.arc(0, 0, hr, 0, TAU); rx.strokeStyle = rgba(C.cyan, a * 0.25); rx.lineWidth = 26; rx.stroke(); rx.strokeStyle = rgba(C.ice, a); rx.lineWidth = 3; rx.stroke(); }
+  // 4D TIME ECHO: past spike contours (5 ghosts) as fading rings
+  const gp = []; let ng = 0;
+  for (let i = 0; i < N; i += 2) { const g = D.ghosts(tips[i]); ng = g.length / 4; if (!ng) break; for (let k = 0; k < ng; k++) { const p = gp[k] || (gp[k] = { pts: [], a: 0 }); p.pts.push(g[k * 4] - CX, g[k * 4 + 1] - CY); p.a = g[k * 4 + 3]; } }
+  for (let k = ng - 1; k >= 0; k--) { const p = gp[k]; if (!p || p.a < 0.006) continue; const s = p.pts; rx.beginPath(); for (let j = 0; j < s.length; j += 2) j ? rx.lineTo(s[j], s[j + 1]) : rx.moveTo(s[j], s[j + 1]); rx.closePath(); rx.strokeStyle = rgba(TE.mix(C.violet, accent, 0.5), Math.min(1, p.a * 1.5 * br)); rx.lineWidth = 2.2 - k * 0.3; rx.stroke(); }
+  // 4D: echo of the previous kick, expanding outward
+  const e0 = D.echo(tips[0]);
+  if (e0[3] > 0.01) { const grow = 1 + (1 - e0[3]) * 0.22; rx.beginPath(); for (let i = 0; i < N; i += 2) { const e = D.echo(tips[i]); const x = (e[0] - CX) * grow, y = (e[1] - CY) * grow; i ? rx.lineTo(x, y) : rx.moveTo(x, y); } rx.closePath(); rx.strokeStyle = rgba(C.magenta, e0[3] * 0.8); rx.lineWidth = 2; rx.stroke(); }
+  // dense ring of radial spikes, 4 colour groups (white / pink #B43EAD / violet / cyan), glow pass + core pass
+  const oddA = TE.clamp((B.density - 0.5) * 2, 0, 1);
+  rx.globalCompositeOperation = 'lighter';
+  for (let pass = 0; pass < 2; pass++) {
+    for (let c = 0; c < 4; c++) {
+      rx.beginPath();
+      for (let i = 0; i < N; i++) { if (grpOf[i] !== c || (i % 2 && oddA < 0.5)) continue; const co = Math.cos(ang[i]), si = Math.sin(ang[i]); rx.moveTo(co * RI, si * RI); rx.lineTo(co * (RI + len[i]), si * (RI + len[i])); }
+      const col = c === 2 ? TE.mix(C.violet, C.white, 0.25) : COLS[c];
+      rx.strokeStyle = rgba(col, pass ? Math.min(1, 0.75 * br) : Math.min(1, 0.2 * br + 0.15 * pulse)); rx.lineWidth = pass ? 1.9 + B.burst : 6 + 2 * B.burst; rx.stroke();
+    }
+  }
+  // fine inner ring of short spikes
+  rx.beginPath(); for (let i = 0; i < 240; i++) { const a = -rot * 0.5 + i / 240 * TAU, v = TE.specAt(spec, (i < 120 ? i : 239 - i) / 120 * 0.9), l = 2 + v * 12 * B.reach; rx.moveTo(Math.cos(a) * (L.rd + 15), Math.sin(a) * (L.rd + 15)); rx.lineTo(Math.cos(a) * (L.rd + 15 + l), Math.sin(a) * (L.rd + 15 + l)); }
+  rx.strokeStyle = rgba(C.ice, 0.45); rx.lineWidth = 1; rx.stroke();
+  // 6D PHASE LIGHT: additive glow on the spike tips
+  if (D.getFlags().enable6D) for (let i = 0; i < N; i++) { const p = D.phase(tips[i]); if (p.a < 0.05 || (i % 2 && oddA < 0.5)) continue; const r = RI + len[i], s = 4 + 9 * p.a; rx.globalAlpha = Math.min(1, p.a); rx.drawImage(TE.glow([p.r * 255, p.g * 255, p.b * 255]), Math.cos(ang[i]) * r - s, Math.sin(ang[i]) * r - s, s * 2, s * 2); }
+  rx.globalAlpha = 1; rx.globalCompositeOperation = 'source-over';
+  // the eye: concentric cyan rings around the cover + progress arc
+  for (const [r, a, w] of [[L.rd + 6, 0.9, 1.6], [L.rd + 11, 0.45, 1], [L.rd + 30 + pulse * 6, 0.35, 1]]) { rx.beginPath(); rx.arc(0, 0, r, 0, TAU); rx.strokeStyle = rgba(C.cyan, a * (0.6 + 0.4 * mo)); rx.lineWidth = w; rx.stroke(); }
+  rx.beginPath(); rx.arc(0, 0, L.rd + 11, -Math.PI / 2, -Math.PI / 2 + fr * TAU); rx.strokeStyle = 'rgba(255,255,255,.95)'; rx.lineWidth = 2.4; rx.stroke();
+  rx.restore();
+});
+BGS.bindProgress({ cur: $('cur'), dur: $('dur') });
+BGS.on('track', (t, p, { first }) => { if (!t) return; BGS.swap($('grp'), () => { BGS.marquee($('title'), t.title); BGS.marquee($('artist'), t.artist || ''); $('badge').textContent = BGS.sourceLabel(t); }, { first, inMs: 900 }); });
+BGS.bindArt($('disc'));
+BGS.start();
+</script></body></html>

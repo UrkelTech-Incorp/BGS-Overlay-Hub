@@ -1,0 +1,171 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>BGS Overlay · Echo Vinyl</title>
+<link rel="stylesheet" href="/lib/base.css"><link rel="stylesheet" href="/lib/time-echo.css">
+<style>
+/* 32. ECHO VINYL — sleeve + inner sleeve + spinning record with glowing rim arcs, chrome tonearm. */
+#cvBk{z-index:1}#cvRec{z-index:2}#label{z-index:3}#inner{z-index:4}#sleeve{z-index:5}#cvTop{z-index:6}.txt{z-index:7}
+.sleeve{border-radius:6px;overflow:hidden;background:#101923;box-shadow:0 0 0 1px rgba(53,200,255,.45),0 0 26px rgba(8,127,203,.45),0 24px 50px rgba(0,0,0,.6)}
+.sleeve::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(125deg,rgba(255,255,255,.22),transparent 34%,transparent 70%,rgba(255,255,255,.06)),linear-gradient(90deg,transparent 94%,rgba(0,0,0,.45))}
+.inner{border-radius:4px;background:linear-gradient(135deg,#1a2532,#0d141c 60%,#101923);box-shadow:0 0 0 1px rgba(120,70,216,.35),0 16px 40px rgba(0,0,0,.6)}
+.inner::after{content:"";position:absolute;left:50%;top:50%;width:46%;height:46%;transform:translate(-50%,-50%);border-radius:50%;border:1px solid rgba(201,241,255,.06)}
+.label{border-radius:50%;overflow:hidden;background:#101923;box-shadow:0 0 0 2px rgba(16,25,35,.95),0 0 0 3px rgba(53,200,255,.35);will-change:transform}
+.label::after{content:"";position:absolute;left:50%;top:50%;width:9%;height:9%;transform:translate(-50%,-50%);border-radius:50%;background:radial-gradient(circle,#0a0f15 40%,#c8ccd4 46%,#5d6470 70%,#1a2028);box-shadow:0 0 6px rgba(0,0,0,.8)}
+.lab{font:600 12px/1 Orbitron,Inter;letter-spacing:.34em;color:#35C8FF;text-shadow:0 0 12px rgba(53,200,255,.8)}
+.title{font:400 50px/1.02 'Bebas Neue',Rajdhani,Inter;letter-spacing:.035em;margin-top:12px}
+.tt-a{color:#35C8FF;text-shadow:0 0 16px rgba(53,200,255,.75)}.tt-b{color:#7846D8;-webkit-text-stroke:.5px rgba(255,255,255,.28);text-shadow:0 0 18px rgba(120,70,216,.95)}
+.artist{font:600 23px/1.3 Rajdhani,Inter;color:rgba(229,228,226,.88);letter-spacing:.04em}
+.prog{position:relative;height:3px;margin-top:14px;border-radius:2px;background:rgba(255,255,255,.12);overflow:hidden}.prog i{position:absolute;inset:0;transform-origin:0 50%;background:linear-gradient(90deg,#087FCB,#35C8FF);box-shadow:0 0 8px #35C8FF}
+.time{display:flex;justify-content:space-between;margin-top:8px;font:600 15px/1 Rajdhani,Inter;letter-spacing:.08em;color:rgba(201,241,255,.72)}
+.te-portrait .txt{text-align:center}.te-portrait .title{font-size:58px}.te-portrait .artist{font-size:26px}
+.grp.t-out .sleeve{animation:sout .35s forwards}.grp.t-out .inner{animation:sout .35s forwards}.grp.t-out .txt{opacity:0;transition:opacity .3s}
+.grp.t-in .sleeve{animation:sin 1s var(--ease)}.grp.t-in .inner{animation:sin 1s .08s var(--ease) backwards}.grp.t-in .txt{animation:txin .8s .15s var(--ease) backwards}
+@keyframes sout{to{transform:translateX(38%);opacity:0}}@keyframes sin{from{transform:translateX(42%);opacity:0}}@keyframes txin{from{opacity:0;transform:translateY(14px)}}
+</style></head><body>
+<div id="dimdbg"></div>
+<div id="stage" data-w="1340" data-h="560"><div class="root paused-dim">
+ <canvas id="cvBk" class="te-cv"></canvas><canvas id="cvRec" class="te-cv"></canvas>
+ <div id="grp" class="grp" style="position:absolute;inset:0">
+  <div class="label te-abs" id="label"><img alt=""></div>
+  <div class="inner te-abs" id="inner"></div>
+  <div class="sleeve te-abs" id="sleeve"><img alt=""></div>
+  <div class="txt te-abs" id="txt"><div class="lab">NOW SPINNING &nbsp;·&nbsp; <span id="badge"></span></div><div class="title mq-box" id="title"></div><div class="artist mq-box" id="artist"></div><div class="prog"><i id="fill"></i></div><div class="time"><span id="cur"></span><span id="dur"></span></div></div>
+ </div>
+ <canvas id="cvTop" class="te-cv"></canvas>
+ <div class="te-idle" id="idle">NO MUSIC PLAYING</div>
+</div></div>
+<script src="/lib/hub.js"></script><script src="/lib/bgs-dimension-engine.js"></script><script src="/lib/time-echo.js"></script><script>
+/* =====================================================================================
+   32. ECHO VINYL — BGS Dimension Engine style (4D / 5D / 6D)
+   DIMENSION FLAGS: ?d4=0 ?d5=0 ?d6=0 per OBS source, ?debug state label, ?layout=portrait|landscape
+   ?rpm=33.3|45 spin speed while playing (stops when paused), ?warm=1 brings back a subtle orange rim arc
+   (default: the third arc is remapped to #B43EAD to keep the brand lock)
+   4D TIME ECHO   the rim arcs leave 5 fading ghost arcs behind them; groove rings replay the bass
+                  from 0-400 ms ago (engine history), so every kick ripples outward across the record
+   5D AWARENESS   behaviour table below (arc length, glow, sparkle, groove, smoke)
+   6D PHASE LIGHT the arc heads glow as the arcs stretch with the bass (warm #B43EAD) or shrink (cool #35C8FF)
+   ===================================================================================== */
+const DIM_FLAGS = { enable4D: true, enable5D: true, enable6D: true };
+const VINYL_BEHAVIOR = {
+  intro:     { arc: 0.7, glow: 0.8,  dust: 0.6, groove: 0.7, smoke: 0.6, ripple: 0.6 },
+  groove:    { arc: 1.0, glow: 1.0,  dust: 1.0, groove: 1.0, smoke: 1.0, ripple: 1.0 },
+  build:     { arc: 1.1, glow: 1.15, dust: 1.2, groove: 1.1, smoke: 1.1, ripple: 1.1 },
+  drop:      { arc: 1.4, glow: 1.4,  dust: 1.6, groove: 1.4, smoke: 1.3, ripple: 1.4 },
+  breakdown: { arc: 0.7, glow: 0.8,  dust: 0.7, groove: 0.5, smoke: 0.8, ripple: 0.6 },
+  outro:     { arc: 0.7, glow: 0.8,  dust: 0.7, groove: 0.7, smoke: 0.8, ripple: 0.6 },
+  idle:      { arc: 0.5, glow: 0.45, dust: 0.3, groove: 0.2, smoke: 0.2, ripple: 0.2 }
+};
+BGS.pageTheme = 'aurasonic';
+const $ = BGS.$, TE = TimeEcho, C = TE.C, TAU = TE.TAU, rgba = TE.rgba;
+const bk = $('cvBk').getContext('2d'), rc = $('cvRec').getContext('2d'), tp = $('cvTop').getContext('2d');
+const WARM = BGS.flag('warm', false) ? [255, 154, 60] : C.magenta, RPM = Number(BGS.p('rpm', 33.333)) || 33.333;
+const ARCS = [{ c: C.cyan, off: 0, rr: -7 }, { c: C.magenta, off: 2.1, rr: -15 }, { c: WARM, off: 4.2, rr: -23, warm: true }];
+let L = null, base = null, dust = [];
+const place = (el, x, y, w, h) => { el.style.left = x + 'px'; el.style.top = y + 'px'; if (w != null) el.style.width = w + 'px'; if (h != null) el.style.height = h + 'px'; };
+function onLayout(W, H, portrait) {
+  L = portrait
+    ? { cx: 392, cy: 606, R: 252, sleeve: { x: 22, y: 58, s: 380 }, inner: { x: 58, y: 92, s: 372 }, pivot: [664, 318], arm: 268, txt: { x: 50, y: 900, w: W - 100 } }
+    : { cx: 712, cy: 282, R: 230, sleeve: { x: 46, y: 70, s: 420 }, inner: { x: 104, y: 82, s: 402 }, pivot: [1018, 72], arm: 302, txt: { x: 990, y: 296, w: W - 990 - 28 } };
+  L.RL = L.R * 0.36;
+  place($('sleeve'), L.sleeve.x, L.sleeve.y, L.sleeve.s, L.sleeve.s); place($('inner'), L.inner.x, L.inner.y, L.inner.s, L.inner.s);
+  place($('label'), L.cx - L.RL, L.cy - L.RL, L.RL * 2, L.RL * 2); place($('txt'), L.txt.x, L.txt.y, L.txt.w);
+  $('idle').style.top = (L.cy + L.R + 12) + 'px';
+  if (!portrait) $('idle').style.top = (L.txt.y - 40) + 'px';
+  // pre-rendered record (rotation-invariant: black disc, fine grooves, rim, fixed light sheen)
+  const dpr = TE.dpr, S = Math.ceil((L.R + 4) * 2 * dpr); base = document.createElement('canvas'); base.width = base.height = S; const b = base.getContext('2d');
+  b.setTransform(dpr, 0, 0, dpr, 0, 0); b.translate(L.R + 4, L.R + 4);
+  const g = b.createRadialGradient(0, 0, L.RL, 0, 0, L.R); g.addColorStop(0, '#0c1016'); g.addColorStop(0.6, '#07090d'); g.addColorStop(1, '#030405');
+  b.beginPath(); b.arc(0, 0, L.R, 0, TAU); b.fillStyle = g; b.fill();
+  b.lineWidth = 0.6; for (let r = L.RL + 10; r < L.R - 6; r += 2.6) { b.beginPath(); b.arc(0, 0, r, 0, TAU); b.strokeStyle = `rgba(160,190,220,${(0.035 + 0.03 * TE.hash(r)).toFixed(3)})`; b.stroke(); }
+  for (const r of [L.RL + 44, L.R * 0.62, L.R * 0.8]) { b.beginPath(); b.arc(0, 0, r, 0, TAU); b.strokeStyle = 'rgba(0,0,0,.9)'; b.lineWidth = 2.5; b.stroke(); }
+  b.beginPath(); b.arc(0, 0, L.R - 1, 0, TAU); b.strokeStyle = 'rgba(201,241,255,.22)'; b.lineWidth = 1.5; b.stroke();
+  for (const a0 of [-0.95, 2.19]) { const sg = b.createRadialGradient(0, 0, L.RL, 0, 0, L.R); sg.addColorStop(0, 'rgba(201,241,255,0)'); sg.addColorStop(0.6, 'rgba(201,241,255,.07)'); sg.addColorStop(1, 'rgba(201,241,255,.02)'); b.beginPath(); b.moveTo(0, 0); b.arc(0, 0, L.R - 2, a0 - 0.32, a0 + 0.32); b.closePath(); b.fillStyle = sg; b.fill(); }
+  dust = []; for (let i = 0; i < 110; i++) dust.push({ r: L.RL + 14 + TE.hash(i) * (L.R - L.RL - 22), a: TE.hash(i + 50) * TAU, s: 1.6 + TE.hash(i + 99) * 3.6, ph: TE.hash(i + 150) * TAU, c: i % 5 === 0 ? C.magenta : i % 3 === 0 ? C.cyan : C.ice });
+}
+const D = TE.setup({ land: [1340, 560], port: [720, 1100], canvases: ['cvBk', 'cvRec', 'cvTop'], onLayout, behavior: VINYL_BEHAVIOR, flags: DIM_FLAGS,
+  engine: () => ({ center: [L.cx, L.cy], kickRadius: 300, kickStrength: 160, maxElements: 16, ghostSpacingMs: 55, echoMs: 1000, phaseSpeedRef: 700 }) });
+// engine elements: one per rim-arc head (4D ghost arcs + 6D speed glow) and one for the bass (groove ripples from history)
+const hArc = ARCS.map((a, i) => D.registerElement('arc' + i, { mode: 'trail+phase', params: { phase: 'value', speedRef: 300, kick: false } }));
+const hBass = D.registerElement('bass', { mode: 'trail+echo', params: { echo: true } });
+let rot = 0, angV = 0, bassS = 0, rings = [], ringAcc = 0, smoke = [], smokeAcc = 0;
+D.onKick((s) => { rings.push({ t: performance.now(), s }); if (rings.length > 10) rings.shift(); });
+function needle(frac) { // where the stylus sits: outer groove at the start of the song, inner groove at the end
+  const r = L.R - 16 - (L.R - L.RL - 30) * TE.clamp(frac, 0, 1), [px, py] = L.pivot, dx = px - L.cx, dy = py - L.cy, d = Math.hypot(dx, dy);
+  const ct = TE.clamp((d * d + r * r - L.arm * L.arm) / (2 * d * r), -1, 1), th = Math.acos(ct), ph = Math.atan2(dy, dx);
+  const a1 = ph + th, a2 = ph - th, y1 = L.cy + Math.sin(a1) * r, y2 = L.cy + Math.sin(a2) * r, a = y1 > y2 ? a1 : a2;
+  return [L.cx + Math.cos(a) * r, L.cy + Math.sin(a) * r];
+}
+
+TE.frame((dt, now) => {
+  if (!L) return; const W = TE.W, H = TE.H, dpr = TE.dpr, CX = L.cx, CY = L.cy, R = L.R;
+  D.update(dt);
+  const B = D.getBehavior(), mo = D.getMotion(), pulse = D.getPulse(), spec = D.getSpectrum(), pr = BGS.progress();
+  const bass = (spec[0] + spec[1] + spec[2] + spec[3]) / 4; bassS += (bass - bassS) * Math.min(1, dt / 80);
+  let treb = 0; for (let i = 16; i < 32; i++) treb += spec[i]; treb /= 16;
+  // spin tied to playback: RPM while playing, turntable-style spin-down when paused
+  const target = pr.playing ? RPM / 60 * TAU * TE.speed * (TE.REDUCED ? 0.5 : 1) : 0;
+  angV += (target - angV) * Math.min(1, dt / (target > angV ? 450 : 900)); rot = (rot + angV * dt / 1000) % TAU;
+  const arcLen = (0.45 + 0.9 * Math.min(1, bassS * 1.4 + pulse * 0.4)) * B.arc;
+  ARCS.forEach((a, i) => { const end = rot + a.off + arcLen, r = R + a.rr; D.set(hArc[i], CX + Math.cos(end) * r, CY + Math.sin(end) * r, arcLen * 100); });
+  D.set(hBass, CX, CY, bassS);
+  D.commit();
+  $('label').style.transform = `rotate(${rot.toFixed(4)}rad)`;
+  // ---------- background: faint concentric ripples ----------
+  bk.setTransform(dpr, 0, 0, dpr, 0, 0); bk.clearRect(0, 0, W, H);
+  if (pr.playing) { ringAcc += dt * mo; if (ringAcc > 2200) { ringAcc = 0; rings.push({ t: performance.now(), s: 0.45 }); } }
+  const pnow = performance.now(); rings = rings.filter((r) => pnow - r.t < 3600);
+  bk.lineWidth = 1.2; for (const r of rings) { const k = (pnow - r.t) / 3600; bk.beginPath(); bk.arc(CX, CY, R + 8 + k * 330, 0, TAU); bk.strokeStyle = rgba(TE.mix(C.cyan, C.violet, k), (1 - k) * 0.22 * r.s * B.ripple * (0.3 + 0.7 * mo)); bk.stroke(); }
+  for (let k = 1; k <= 3; k++) { bk.beginPath(); bk.arc(CX, CY, R + 30 * k + 10, 0, TAU); bk.strokeStyle = rgba(C.blue, 0.07 / k); bk.stroke(); }
+  // ---------- record ----------
+  rc.setTransform(dpr, 0, 0, dpr, 0, 0); rc.clearRect(0, 0, W, H);
+  rc.drawImage(base, CX - R - 4, CY - R - 4, (R + 4) * 2, (R + 4) * 2);
+  rc.save(); rc.translate(CX, CY); rc.lineCap = 'round';
+  // grooves react to bass: 7 rings replay the bass from 0..360 ms ago (4D history) -> ripples run outward
+  rc.globalCompositeOperation = 'lighter';
+  for (let k = 0; k < 7; k++) {
+    const h = k ? D.history(hBass, k * 60) : null, v = h ? h.v : bassS, r = L.RL + 18 + k * (R - L.RL - 34) / 6;
+    const a = v * 0.42 * B.groove * mo; if (a < 0.01) continue;
+    rc.beginPath(); rc.arc(0, 0, r, 0, TAU); rc.strokeStyle = rgba(k % 2 ? C.violet : C.cyan, a * 0.35); rc.lineWidth = 5; rc.stroke(); rc.strokeStyle = rgba(C.ice, a * 0.6); rc.lineWidth = 0.9; rc.stroke();
+  }
+  // bass echo: the previous kick's groove ring
+  const e = D.echo(hBass); if (e[3] > 0.01) { rc.beginPath(); rc.arc(0, 0, L.RL + 12 + (1 - e[3]) * (R - L.RL - 20), 0, TAU); rc.strokeStyle = rgba(C.magenta, e[3] * 0.5); rc.lineWidth = 1.6; rc.stroke(); }
+  // sparkle dust along the grooves (turns with the record)
+  for (const d of dust) { const tw = 0.5 + 0.5 * Math.sin(now * 0.003 * Math.max(0.1, mo) + d.ph), a = (0.12 + 0.75 * treb) * tw * B.dust * (0.35 + 0.65 * mo); if (a < 0.04) continue; const an = d.a + rot, s = d.s * (0.7 + 0.5 * tw); rc.globalAlpha = Math.min(1, a); rc.drawImage(TE.glow(d.c), Math.cos(an) * d.r - s, Math.sin(an) * d.r - s, s * 2, s * 2); }
+  rc.globalAlpha = 1;
+  // 4D TIME ECHO: ghost arcs trailing each rim arc
+  ARCS.forEach((a, i) => {
+    const g = D.ghosts(hArc[i]), ng = g.length / 4, r = R + a.rr, wa = a.warm && WARM !== C.magenta ? 0.45 : 1;
+    for (let k = ng - 1; k >= 0; k--) { const ga = g[k * 4 + 3]; if (ga < 0.006) continue; const end = Math.atan2(g[k * 4 + 1] - CY, g[k * 4] - CX); rc.beginPath(); rc.arc(0, 0, r, end - arcLen, end); rc.strokeStyle = rgba(a.c, Math.min(1, ga * 1.3) * wa); rc.lineWidth = 3; rc.stroke(); }
+    // live arc: wide glow + bright core
+    const end = rot + a.off + arcLen, gl = (0.3 + 0.45 * pulse) * B.glow;
+    rc.beginPath(); rc.arc(0, 0, r, end - arcLen, end); rc.strokeStyle = rgba(a.c, Math.min(1, gl * 0.5) * wa); rc.lineWidth = 11; rc.stroke(); rc.strokeStyle = rgba(TE.mix(a.c, C.white, 0.35), Math.min(1, 0.95 * wa)); rc.lineWidth = 2.6; rc.stroke();
+    // 6D PHASE LIGHT: arc head glows by its speed
+    const p = D.phase(hArc[i]); const hx = Math.cos(end) * r, hy = Math.sin(end) * r, s = 8 + 10 * (p.a || 0) + 8 * pulse;
+    rc.globalAlpha = Math.min(1, (0.35 + (p.a || 0)) * wa); rc.drawImage(TE.glow(p.a > 0.05 ? [p.r * 255, p.g * 255, p.b * 255] : a.c), hx - s, hy - s, s * 2, s * 2); rc.globalAlpha = 1;
+  });
+  rc.globalCompositeOperation = 'source-over'; rc.restore();
+  // ---------- tonearm (chrome) + smoke at the needle ----------
+  tp.setTransform(dpr, 0, 0, dpr, 0, 0); tp.clearRect(0, 0, W, H);
+  const [px, py] = L.pivot, [nx, ny] = needle(pr.frac), aa = Math.atan2(ny - py, nx - px);
+  tp.save(); tp.lineCap = 'round';
+  tp.beginPath(); tp.moveTo(px - Math.cos(aa) * 46, py - Math.sin(aa) * 46); tp.lineTo(px, py); tp.strokeStyle = '#2a3140'; tp.lineWidth = 16; tp.stroke(); // counterweight
+  tp.beginPath(); tp.moveTo(px - Math.cos(aa) * 44, py - Math.sin(aa) * 44); tp.lineTo(px - Math.cos(aa) * 22, py - Math.sin(aa) * 22); tp.strokeStyle = '#9aa3b2'; tp.lineWidth = 12; tp.stroke();
+  tp.beginPath(); tp.moveTo(px, py); tp.lineTo(nx - Math.cos(aa) * 20, ny - Math.sin(aa) * 20); tp.strokeStyle = 'rgba(0,0,0,.45)'; tp.lineWidth = 10; tp.stroke();
+  tp.strokeStyle = '#6b7280'; tp.lineWidth = 7; tp.stroke(); tp.strokeStyle = '#E5E4E2'; tp.lineWidth = 2.6; tp.stroke();
+  const pg = tp.createRadialGradient(px - 8, py - 8, 2, px, py, 30); pg.addColorStop(0, '#ffffff'); pg.addColorStop(0.35, '#c9ccd2'); pg.addColorStop(0.75, '#5d6470'); pg.addColorStop(1, '#1f242d');
+  tp.beginPath(); tp.arc(px, py, 28, 0, TAU); tp.fillStyle = pg; tp.fill(); tp.strokeStyle = 'rgba(53,200,255,.5)'; tp.lineWidth = 1.2; tp.stroke();
+  tp.beginPath(); tp.arc(px, py, 9, 0, TAU); tp.fillStyle = '#101923'; tp.fill();
+  tp.translate(nx, ny); tp.rotate(aa); // headshell
+  const hg = tp.createLinearGradient(0, -8, 0, 8); hg.addColorStop(0, '#f2f4f7'); hg.addColorStop(0.5, '#8b93a1'); hg.addColorStop(1, '#2d333d');
+  tp.beginPath(); TE.rr(tp, -26, -8, 34, 16, 3); tp.fillStyle = hg; tp.fill();
+  tp.globalCompositeOperation = 'lighter'; tp.globalAlpha = 0.6 + 0.4 * mo; tp.drawImage(TE.glow(C.cyan), -16, -10, 12, 12); tp.globalAlpha = 1; tp.globalCompositeOperation = 'source-over';
+  tp.restore();
+  // smoke: soft wisps rising from the needle (near-still when paused)
+  smokeAcc += dt / 1000 * (1.5 + 5 * bassS) * B.smoke * mo; while (smokeAcc >= 1) { smokeAcc--; smoke.push({ x: nx, y: ny, vx: (Math.random() - 0.3) * 10, vy: -(14 + Math.random() * 18), s: 6, life: 2600, t: 2600, ph: Math.random() * TAU }); if (smoke.length > 40) smoke.shift(); }
+  tp.globalCompositeOperation = 'lighter';
+  for (const s of smoke) { s.t -= dt * (0.4 + 0.6 * mo); if (s.t <= 0) continue; const k = s.t / s.life; s.x += (s.vx + Math.sin(now * 0.002 + s.ph) * 6) * dt / 1000 * mo; s.y += s.vy * dt / 1000 * mo; const sz = s.s + (1 - k) * 34; tp.globalAlpha = 0.16 * k * (1 - k) * 4 * 0.5; tp.drawImage(TE.soft(TE.mix(C.ice, C.violet, 1 - k)), s.x - sz, s.y - sz, sz * 2, sz * 2); }
+  smoke = smoke.filter((s) => s.t > 0); tp.globalAlpha = 1; tp.globalCompositeOperation = 'source-over';
+});
+BGS.bindProgress({ cur: $('cur'), dur: $('dur'), scale: $('fill') });
+BGS.on('track', (t, p, { first }) => { if (!t) return; BGS.swap($('grp'), () => { TE.twoTone($('title'), t.title); BGS.marquee($('artist'), t.artist || ''); $('badge').textContent = BGS.sourceLabel(t); }, { first, inMs: 1000 }); });
+BGS.bindArt($('sleeve')); BGS.bindArt($('label'));
+BGS.start();
+</script></body></html>

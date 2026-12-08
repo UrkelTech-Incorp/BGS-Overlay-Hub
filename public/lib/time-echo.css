@@ -1,0 +1,17 @@
+/* BGS "Time Echo" pack (overlays 29-32): shared styles. Brand lock: #101923 #087FCB #35C8FF #7846D8 #B43EAD,
+   fonts Rajdhani / Orbitron / Bebas Neue / Inter. Transparent background for OBS. */
+@font-face{font-family:'Bebas Neue';font-weight:400;src:url(/fonts/BebasNeue-Regular.ttf) format('truetype')}
+@font-face{font-family:Rajdhani;font-weight:600;src:url(/fonts/Rajdhani-SemiBold.ttf) format('truetype')}
+:root{--te-ink:#101923;--te-blue:#087FCB;--te-cyan:#35C8FF;--te-violet:#7846D8;--te-magenta:#B43EAD;--te-ice:#C9F1FF}
+#stage{overflow:visible}
+canvas.te-cv{position:absolute;left:0;top:0;pointer-events:none}
+.te-abs{position:absolute}
+/* idle: no music = near-still, just this label */
+.te-idle{position:absolute;left:0;right:0;text-align:center;font:700 14px/1 Orbitron,Inter;letter-spacing:.32em;color:#35C8FF;text-shadow:0 0 12px rgba(53,200,255,.8),0 0 26px rgba(120,70,216,.6);opacity:0;transition:opacity .6s var(--ease);pointer-events:none;z-index:6}
+body:not(.is-playing) .te-idle{opacity:.9}
+/* ?debug: live 5D state label from the dimension engine */
+#dimdbg{position:fixed;left:8px;top:8px;z-index:99;max-width:calc(100vw - 16px);padding:6px 10px;border-radius:8px;background:rgba(16,25,35,.82);border:1px solid rgba(53,200,255,.55);box-shadow:0 0 14px rgba(8,127,203,.5);font:600 12px/1.35 'JetBrains Mono',monospace;color:#35C8FF;white-space:pre-wrap;display:none}
+#dimdbg b{font:700 15px/1.2 Orbitron,Inter;letter-spacing:.12em;color:#fff;text-shadow:0 0 10px #B43EAD}
+/* branded placeholder shown by BGS.bindArt when a track has no cover */
+.bgs-art>.art-ph{display:none}
+.bgs-art.no-art{background:#101923}

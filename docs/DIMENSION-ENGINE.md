@@ -192,3 +192,19 @@ The `fft` array has the same shape as the phone's (128 values 0..255, low to hig
 - *Debug shows `phone-fft` but you want PC*: the phone wins while it is connected. Disconnect it or set `audioPriority: ['pc','phone']`.
 - *Settings page says the helper failed*: run `powershell -NoProfile -ExecutionPolicy Bypass -File windows\pc-audio.ps1` and read the message (antivirus, no `powershell.exe`, unwritable `%TEMP%`).
 - Test without a PC: `node tools/feed-audio.js 7788 groove:30 pc-audio` streams synthetic frames as the `pc-audio` role.
+
+## Time Echo pack (v1.4.0): four more engine styles
+
+`public/overlays/echocard.html`, `echowave.html`, `echoburst.html` and `echovinyl.html` (gallery 29-32) follow the same integration pattern as Pulse through a small shared helper, `public/lib/time-echo.js`:
+
+- `TimeEcho.setup({land, port, canvases, engine, behavior, flags, onLayout})` picks the 16:9 or 9:16 layout (`?layout=auto|landscape|portrait`), sizes the canvases to the source (`?dpr`), and calls `BGSDimension.init` with `DIM_FLAGS` + `?d4/?d5/?d6`, `?debug` and `?quality=full`. It sets the 6D hues to the brand: warm `phaseWarmHue: 303` (#B43EAD) and cool `phaseCoolHue: 196` (#35C8FF).
+- `TimeEcho.frame(fn)` wraps the frame and records frame times in `window.__dimPerf` (`?perf`), like Pulse.
+
+| Style | Elements | 4D Time Echo | 6D Phase Light |
+|---|---|---|---|
+| 29 Time Echo Card | 1 (the cover tile: x/y drift with the bass, v = scale) | `ghosts()` = 5 stacked echo frames behind the cover, `echo()` = last kick's frame expanding away | glow around the tile as it breathes |
+| 30 Echo Waveform Ticker | 65 (half-spectrum peaks, mirrored) | 5 past spectrum outlines, last kick's outline floating up | rising peaks glow warm, falling cool; particles take the phase colour |
+| 31 Echo Radial Burst | 160 (spike tips) | 5 past spike contours as fading rings, last kick's contour expanding | additive tip glow |
+| 32 Echo Vinyl | 4 (3 rim-arc heads, 1 bass) | ghost arcs behind each rim arc; groove rings replay the bass from `history(h, 0..360 ms)` so kicks ripple outward | arc heads glow as the arcs stretch / shrink with the bass |
+
+Each page has its own 7-row behaviour table (`CARD_BEHAVIOR`, `WAVE_BEHAVIOR`, `BURST_BEHAVIOR`, `VINYL_BEHAVIOR`) and stays near-still on `idle` (all motion is multiplied by `D.getMotion()`; the vinyl spins down and the ticker stops scrolling when paused).
