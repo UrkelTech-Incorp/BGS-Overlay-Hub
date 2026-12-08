@@ -1,0 +1,77 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>TEST ONLY · BGS Dimension Engine demo</title>
+<link rel="stylesheet" href="/lib/base.css">
+<style>
+/* TEST-ONLY PAGE: a bare-bones "style" that consumes all three tiers of /lib/bgs-dimension-engine.js.
+   Not an overlay, not for OBS. Open http://localhost:7788/test/dimension-demo.html */
+html,body{background:#101923;color:#E5E4E2;overflow:auto}
+.warn{background:repeating-linear-gradient(135deg,#B43EAD 0 14px,#7846D8 14px 28px);color:#fff;font:700 14px/1 Orbitron,Inter;letter-spacing:.2em;text-align:center;padding:9px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 14px;font:600 13px Inter}
+button{font:600 13px Inter;color:#fff;background:#087FCB;border:0;border-radius:6px;padding:6px 10px;cursor:pointer}button.on{background:#B43EAD}
+label{display:flex;gap:4px;align-items:center}
+#st{font:700 22px Orbitron,Inter;color:#35C8FF;letter-spacing:.12em;padding:0 14px}#dbg{font:500 12px 'JetBrains Mono',monospace;color:#9fb3c8;padding:2px 14px 8px}
+canvas{display:block;margin:0 14px;width:960px;height:540px;background:#0b1119;border:1px solid #1d3346;border-radius:10px}
+</style></head><body>
+<div class="warn">TEST ONLY · BGS DIMENSION ENGINE DEMO · NOT AN OVERLAY</div>
+<div class="bar"><span>Synthetic audio:</span><span id="scs"></span><button id="song" class="on">Full song loop</button><button id="mic">Use microphone / loopback</button>
+ <label><input type="checkbox" id="f4" checked>4D</label><label><input type="checkbox" id="f5" checked>5D</label><label><input type="checkbox" id="f6" checked>6D</label></div>
+<div id="st">—</div><div id="dbg"></div>
+<canvas id="cv" width="1920" height="1080"></canvas>
+<script src="/lib/bgs-dimension-engine.js"></script><script src="/test/synth-audio.js"></script><script>
+'use strict';
+const W = 960, H = 540, CX = 480, CY = 230, N = 96, TAU = Math.PI * 2;
+const cv = document.getElementById('cv'), cx = cv.getContext('2d'); cx.scale(2, 2);
+const D = BGSDimension.init({ source: 'manual', center: [CX, CY], spectrogram: true, kickRadius: 320, debug: true });
+D.registerBehavior({
+  intro: { radius: 120, wobble: 0.3, spin: 0.02 }, groove: { radius: 150, wobble: 1, spin: 0.05 }, build: { radius: 165, wobble: 1.2, spin: 0.09 },
+  drop: { radius: 190, wobble: 1.8, spin: 0.16 }, breakdown: { radius: 110, wobble: 0.4, spin: 0.015 }, outro: { radius: 120, wobble: 0.5, spin: 0.02 }, idle: { radius: 100, wobble: 0, spin: 0 } });
+const dots = []; for (let i = 0; i < N; i++) dots.push(D.registerElement('dot' + i, { mode: 'trail+phase', params: { phase: 'direction', echo: true, speedRef: 380 } }));
+// accent tint from a generated "cover" (once per track)
+(function () { const d = new Uint8ClampedArray(16 * 16 * 4); for (let i = 0; i < 256; i++) { d[i * 4] = 240; d[i * 4 + 1] = 60 + (i % 16) * 4; d[i * 4 + 2] = 40; d[i * 4 + 3] = 255; } D.setArtwork({ width: 16, height: 16, data: d }, 'demo-track'); })();
+let flash = 0; D.onKick(() => { flash = 1; });
+// synthetic feed
+const synth = BGSSynth.makeSynth(4), SONG = BGSSynth.SONG, total = SONG.reduce((a, s) => a + s[1], 0);
+let mode = 'song', pick = 'groove', tSc = 0, songT = 0;
+const scs = document.getElementById('scs');
+for (const s of ['silence', 'intro', 'groove', 'build', 'drop', 'breakdown', 'outro', 'tone']) { const b = document.createElement('button'); b.textContent = s; b.onclick = () => { mode = 'pick'; pick = s; tSc = 0; sel(b); }; scs.appendChild(b); }
+const sel = (b) => document.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b));
+document.getElementById('song').onclick = (e) => { mode = 'song'; songT = 0; sel(e.target); };
+document.getElementById('mic').onclick = (e) => { mode = 'mic'; sel(e.target); D.startWebAudio({}).catch((er) => alert('No microphone: ' + er.message)); };
+['f4', 'f5', 'f6'].forEach((id, k) => document.getElementById(id).onchange = (e) => D.setFlags({ ['enable' + (k + 4) + 'D']: e.target.checked }));
+let rot = 0, last = performance.now();
+function frame(now) {
+  const dt = Math.min(100, now - last); last = now;
+  if (mode !== 'mic') {
+    let sc = pick, t = tSc; tSc += dt / 1000;
+    if (mode === 'song') { songT = (songT + dt / 1000) % total; let r = songT; for (const [n, len] of SONG) { if (r < len) { sc = n; t = r; break; } r -= len; } }
+    D.feed({ spectrum: synth(sc, t, { length: 8 }), playing: sc !== 'silence', positionMs: mode === 'song' ? songT * 1000 : 60000 + tSc * 1000, durationMs: mode === 'song' ? total * 1000 : 0, trackKey: 'demo-track' });
+  }
+  D.update(dt);
+  const B = D.getBehavior(), mo = D.getMotion(), sp = D.getSpectrum(); rot += B.spin * TAU * dt / 1000 * mo;
+  for (let i = 0; i < N; i++) { const a = rot + i / N * TAU, v = sp[Math.floor((i < N / 2 ? i : N - 1 - i) / (N / 2) * 30)], r = B.radius + v * 90 * B.wobble; D.set(dots[i], CX + Math.cos(a) * r, CY + Math.sin(a) * r, r); }
+  D.commit();
+  cx.clearRect(0, 0, W, H);
+  const tint = D.getAccentTint(), base = D.mixAccent([8, 127, 203]);
+  // 4D ghosts
+  for (let i = 0; i < N; i++) { const g = D.ghosts(dots[i]); for (let k = 0; k < g.length; k += 4) { cx.fillStyle = `rgba(120,70,216,${g[k + 3]})`; cx.beginPath(); cx.arc(g[k], g[k + 1], 4, 0, TAU); cx.fill(); } }
+  // 4D beat echo
+  const e0 = D.echo(dots[0]); if (e0[3] > 0.01) { cx.strokeStyle = `rgba(180,62,173,${e0[3]})`; cx.lineWidth = 1.5; cx.beginPath(); for (let i = 0; i < N; i++) { const e = D.echo(dots[i]); i ? cx.lineTo(e[0], e[1]) : cx.moveTo(e[0], e[1]); } cx.closePath(); cx.stroke(); }
+  // base dots (house palette + <=20 % art tint)
+  cx.fillStyle = `rgb(${base.join(',')})`; cx.beginPath();
+  for (let i = 0; i < N; i++) { const a = rot + i / N * TAU, r = B.radius + sp[Math.floor((i < N / 2 ? i : N - 1 - i) / (N / 2) * 30)] * 90 * B.wobble; cx.moveTo(CX + Math.cos(a) * r + 5, CY + Math.sin(a) * r); cx.arc(CX + Math.cos(a) * r, CY + Math.sin(a) * r, 5, 0, TAU); }
+  cx.fill();
+  // 6D phase light, additive
+  cx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < N; i++) { const p = D.phase(dots[i]); if (p.a < 0.02) continue; const a = rot + i / N * TAU, r = B.radius + sp[Math.floor((i < N / 2 ? i : N - 1 - i) / (N / 2) * 30)] * 90 * B.wobble; cx.fillStyle = D.phaseCss(dots[i], 0.9); cx.beginPath(); cx.arc(CX + Math.cos(a) * r, CY + Math.sin(a) * r, 4 + 8 * p.a, 0, TAU); cx.fill(); }
+  cx.globalCompositeOperation = 'source-over';
+  // kick flash + anticipation bar
+  flash = Math.max(0, flash - dt / 200); cx.fillStyle = `rgba(53,200,255,${flash * 0.8})`; cx.beginPath(); cx.arc(CX, CY, 26, 0, TAU); cx.fill();
+  cx.fillStyle = '#35C8FF'; cx.fillRect(20, 20, 200 * D.getAnticipation(), 8); cx.strokeStyle = '#35C8FF55'; cx.strokeRect(20, 20, 200, 8); cx.font = '600 11px Inter'; cx.fillText('4D anticipation', 20, 44);
+  cx.fillStyle = tint.hex; cx.fillRect(W - 60, 20, 40, 20); cx.fillStyle = '#9fb3c8'; cx.fillText('accent ' + Math.round(tint.amount * 100) + '%', W - 150, 34);
+  // 4D spectrogram history strip
+  const sg = D.getSpectrogram();
+  if (sg) { const cw = (W - 40) / sg.cols, bh = 90 / sg.bins; for (let c = 0; c < sg.cols; c++) { const col = (sg.head + 1 + c) % sg.cols; for (let b = 0; b < sg.bins; b++) { const v = sg.data[col * sg.bins + b] / 255; if (v < 0.03) continue; cx.fillStyle = `rgba(${53 + 127 * v | 0},${200 - 140 * v | 0},${255 - 82 * v | 0},${v})`; cx.fillRect(20 + c * cw, H - 20 - (b + 1) * bh, cw + 0.5, bh + 0.5); } } }
+  const st = D.getState(); document.getElementById('st').textContent = `${st.state.toUpperCase()}  ${Math.round(st.confidence * 100)}%`; document.getElementById('dbg').textContent = D.debugText();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script></body></html>

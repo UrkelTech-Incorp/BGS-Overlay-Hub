@@ -1,0 +1,382 @@
+[
+ {
+  "name": "idle",
+  "timeline": [
+   [
+    0.3,
+    "idle"
+   ]
+  ],
+  "state": {
+   "state": "idle",
+   "confidence": 1,
+   "previous": "intro",
+   "since": 712.1000000014901
+  },
+  "src": "simulated",
+  "flags": {
+   "enable4D": true,
+   "enable5D": true,
+   "enable6D": true
+  },
+  "motion": 0.040003295659565286,
+  "frames": 240,
+  "raf": 16.897916666666667,
+  "rafP95": 17,
+  "avg": 0.18458333341404795,
+  "p95": 0.30000000074505806,
+  "max": 0.5,
+  "engUpd": 0,
+  "engCommit": 0,
+  "quality": 2,
+  "errors": []
+ },
+ {
+  "name": "intro",
+  "timeline": [
+   [
+    0.3,
+    "intro"
+   ]
+  ],
+  "state": {
+   "state": "intro",
+   "confidence": 0.555,
+   "previous": "idle",
+   "since": 453.10000000074507
+  },
+  "src": "phone-fft",
+  "flags": {
+   "enable4D": true,
+   "enable5D": true,
+   "enable6D": true
+  },
+  "motion": 0.9999999998880374,
+  "frames": 240,
+  "raf": 16.875,
+  "rafP95": 17,
+  "avg": 0.2412500002576659,
+  "p95": 0.4000000022351742,
+  "max": 1,
+  "engUpd": 0,
+  "engCommit": 0,
+  "quality": 2,
+  "errors": []
+ },
+ {
+  "name": "groove",
+  "timeline": [
+   [
+    0.3,
+    "intro"
+   ],
+   [
+    1.3,
+    "groove"
+   ]
+  ],
+  "state": {
+   "state": "groove",
+   "confidence": 1,
+   "previous": "intro",
+   "since": 1703.79999999851
+  },
+  "src": "phone-fft",
+  "flags": {
+   "enable4D": true,
+   "enable5D": true,
+   "enable6D": true
+  },
+  "motion": 0.9999999999999827,
+  "frames": 240,
+  "raf": 17.88125,
+  "rafP95": 22.100000001490116,
+  "avg": 0.3691666667194416,
+  "p95": 0.5,
+  "max": 2.100000001490116,
+  "engUpd": 0,
+  "engCommit": 0,
+  "quality": 2,
+  "errors": []
+ },
+ {
+  "name": "build",
+  "timeline": [
+   [
+    0.3,
+    "intro"
+   ],
+   [
+    1.3,
+    "groove"
+   ],
+   [
+    11.5,
+    "build"
+   ]
+  ],
+  "state": {
+   "state": "build",
+   "confidence": 1,
+   "previous": "groove",
+   "since": 12140.799999997766
+  },
+  "src": "phone-fft",
+  "flags": {
+   "enable4D": true,
+   "enable5D": true,
+   "enable6D": true
+  },
+  "motion": 0.9999999999999996,
+  "frames": 240,
+  "raf": 18.54208333332402,
+  "rafP95": 20.399999998509884,
+  "avg": 0.33958333314706884,
+  "p95": 0.5,
+  "max": 0.6999999992549419,
+  "engUpd": 0,
+  "engCommit": 0,
+  "quality": 2,
+  "errors": []
+ },
+ {
+  "name": "drop",
+  "timeline": [
+   [
+    0.3,
+    "intro"
+   ],
+   [
+    1.3,
+    "groove"
+   ],
+   [
+    11.7,
+    "build"
+   ],
+   [
+    16.7,
+    "drop"
+   ]
+  ],
+  "state": {
+   "state": "drop",
+   "confidence": 1,
+   "previous": "build",
+   "since": 17258.399999997764
+  },
+  "src": "phone-fft",
+  "flags": {
+   "enable4D": true,
+   "enable5D": true,
+   "enable6D": true
+  },
+  "motion": 0.9999999999999998,
+  "frames": 240,
+  "raf": 22.56583333333644,
+  "rafP95": 30.099999997764826,
+  "avg": 0.3504166666107873,
+  "p95": 0.5999999977648258,
+  "max": 1.199999999254942,
+  "engUpd": 0,
+  "engCommit": 0,
+  "quality": 2,
+  "errors": []
+ },
+ {
+  "name": "drop-4d-off",
+  "timeline": [
+   [
+    0.3,
+    "intro"
+   ],
+   [
+    1.3,
+    "groove"
+   ],
+   [
+    11.6,
+    "build"
+   ],
+   [
+    16.7,
+    "drop"
+   ]
+  ],
+  "state": {
+   "state": "drop",
+   "confidence": 1,
+   "previous": "build",
+   "since": 17316
+  },
+  "src": "phone-fft",
+  "flags": {
+   "enable4D": false,
+   "enable5D": true,
+   "enable6D": true
+  },
+  "motion": 0.9999999999999996,
+  "frames": 240,
+  "raf": 17.846250000006208,
+  "rafP95": 19.300000000745058,
+  "avg": 0.17166666658595203,
+  "p95": 0.30000000074505806,
+  "max": 0.5,
+  "engUpd": 0,
+  "engCommit": 0,
+  "quality": 2,
+  "errors": []
+ },
+ {
+  "name": "drop-5d-off",
+  "timeline": [
+   [
+    0.3,
+    "groove"
+   ]
+  ],
+  "state": {
+   "state": "groove",
+   "confidence": 1,
+   "previous": "idle",
+   "since": 463.6
+  },
+  "src": "phone-fft",
+  "flags": {
+   "enable4D": true,
+   "enable5D": false,
+   "enable6D": true
+  },
+  "motion": 0.9999999999999996,
+  "frames": 240,
+  "raf": 17.361666666654248,
+  "rafP95": 20.699999999254942,
+  "avg": 0.28250000008071463,
+  "p95": 0.4000000022351742,
+  "max": 0.6000000014901161,
+  "engUpd": 0,
+  "engCommit": 0,
+  "quality": 2,
+  "errors": []
+ },
+ {
+  "name": "drop-6d-off",
+  "timeline": [
+   [
+    0.3,
+    "intro"
+   ],
+   [
+    1.3,
+    "groove"
+   ],
+   [
+    11.6,
+    "build"
+   ],
+   [
+    16.9,
+    "drop"
+   ]
+  ],
+  "state": {
+   "state": "drop",
+   "confidence": 1,
+   "previous": "build",
+   "since": 17317.000000002234
+  },
+  "src": "phone-fft",
+  "flags": {
+   "enable4D": true,
+   "enable5D": true,
+   "enable6D": false
+  },
+  "motion": 0.9999999999999996,
+  "frames": 240,
+  "raf": 20.927083333333332,
+  "rafP95": 28,
+  "avg": 0.3066666668125739,
+  "p95": 0.5,
+  "max": 1.5999999977648258,
+  "engUpd": 0,
+  "engCommit": 0.10000000149011612,
+  "quality": 2,
+  "errors": []
+ },
+ {
+  "name": "drop-all-off",
+  "timeline": [
+   [
+    0.3,
+    "groove"
+   ]
+  ],
+  "state": {
+   "state": "groove",
+   "confidence": 1,
+   "previous": "idle",
+   "since": 450.09999999999997
+  },
+  "src": "phone-fft",
+  "flags": {
+   "enable4D": false,
+   "enable5D": false,
+   "enable6D": false
+  },
+  "motion": 0.9999999999999994,
+  "frames": 240,
+  "raf": 17.637083333327123,
+  "rafP95": 17.699999999254942,
+  "avg": 0.10624999998447796,
+  "p95": 0.20000000298023224,
+  "max": 0.4000000022351742,
+  "engUpd": 0,
+  "engCommit": 0,
+  "quality": 2,
+  "errors": []
+ },
+ {
+  "name": "debug-label",
+  "timeline": [
+   [
+    0.3,
+    "intro"
+   ],
+   [
+    1.3,
+    "groove"
+   ],
+   [
+    11.4,
+    "build"
+   ],
+   [
+    16.7,
+    "drop"
+   ]
+  ],
+  "state": {
+   "state": "drop",
+   "confidence": 1,
+   "previous": "build",
+   "since": 17341.1
+  },
+  "src": "phone-fft",
+  "flags": {
+   "enable4D": true,
+   "enable5D": true,
+   "enable6D": true
+  },
+  "motion": 0.9999999999999998,
+  "frames": 240,
+  "raf": 24.447083333336437,
+  "rafP95": 35.099999997764826,
+  "avg": 0.39375000007761024,
+  "p95": 0.6000000014901161,
+  "max": 1,
+  "engUpd": 0,
+  "engCommit": 0.10000000149011612,
+  "quality": 2,
+  "errors": []
+ }
+]

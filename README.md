@@ -109,6 +109,21 @@ Add `?` for the first option and `&` between more:
 
 Example: `http://localhost:7788/overlay/spectrum?theme=aurasonic&colors=theme&scale=0.8`
 
+
+## Dimension engine (4D / 5D / 6D), new in v1.2.0
+
+`public/lib/bgs-dimension-engine.js` is one shared engine that any style can use:
+
+- **4D TIME ECHO**: ghost trails and the previous beat's echo, plus anticipation before drops.
+- **5D AWARENESS**: knows whether the song is in an intro, groove, build, drop, breakdown, outro or idle, from the real FFT the Aurasonic phone app sends. It also picks up an accent tint (at most 20 %) from the album art.
+- **6D PHASE LIGHT**: elements glow by how fast they move, drawn additively.
+
+The engine draws nothing itself. **Aurasonic Pulse** (`/overlay/pulse`) is the first style to use it:
+- Add `?debug` to the OBS URL to see the live song state.
+- Use `?d4=0`, `?d5=0` or `?d6=0` to turn a tier off.
+
+The other 27 styles are planned in `docs/DIMENSION-TIERS.md` (for review). Details and tuning are in `docs/DIMENSION-ENGINE.md`. The test-only demo is at `http://localhost:7788/test/dimension-demo.html`.
+
 ## 3. AIMP (and other desktop players)
 
 AIMP needs to talk to the Windows media controls:

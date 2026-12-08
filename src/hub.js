@@ -14,7 +14,7 @@ const { SpotifySource } = require('./sources/spotify');
 const { SmtcSource } = require('./sources/smtc');
 const { sampleTrack } = require('./sources/mock');
 
-const VERSION = '1.1.1';
+const VERSION = '1.2.0';
 const PUBLIC = path.join(__dirname, '..', 'public');
 const OVERLAYS = ['card', 'chrome', 'vinyl', 'spectrum', 'glitch', 'minimal', 'pulse', 'ticker', 'splash', 'waveform', 'drip', 'hex', 'warp', 'suit', 'duo',
   // Depth pack: 13 3D styles (public/lib/fx.js + depth3d.js)

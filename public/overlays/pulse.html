@@ -12,35 +12,183 @@ canvas{position:absolute;left:0;top:0;width:620px;height:560px}
 .title{font:800 36px/1.25 Inter;color:#fff;margin-top:8px;text-shadow:0 0 22px rgba(var(--c2-rgb),.7)}
 .title .mq-in{display:inline-block}.artist{font:500 22px/1.35 Inter;color:rgba(var(--plat-rgb),.85)}
 .time{margin-top:6px;font:500 13px 'JetBrains Mono';color:rgba(var(--plat-rgb),.7)}
+/* idle: no music = no motion, just this label */
+.idle{position:absolute;left:0;right:0;top:446px;text-align:center;font:700 14px/1 Orbitron,Inter;letter-spacing:.32em;color:#35C8FF;text-shadow:0 0 12px rgba(53,200,255,.8),0 0 26px rgba(120,70,216,.6);opacity:0;transition:opacity .6s var(--ease)}
+body:not(.is-playing) .idle{opacity:.9}
+/* ?debug: live 5D state label from the dimension engine (never shown otherwise) */
+#dimdbg{position:fixed;left:8px;top:8px;z-index:9;max-width:calc(100vw - 16px);padding:6px 10px;border-radius:8px;background:rgba(16,25,35,.82);border:1px solid rgba(53,200,255,.55);box-shadow:0 0 14px rgba(8,127,203,.5);font:600 12px/1.35 'JetBrains Mono',monospace;color:#35C8FF;white-space:pre-wrap;display:none}
+#dimdbg b{font:700 15px/1.2 Orbitron,Inter;letter-spacing:.12em;color:#fff;text-shadow:0 0 10px #B43EAD}
 .grp.t-out .cover{animation:cout .3s forwards}.grp.t-out .text{opacity:0;transition:.3s}
 .grp.t-in .cover{animation:cin .9s var(--ease)}.grp.t-in .text{animation:tin .8s .1s var(--ease) backwards}
 @keyframes cout{to{transform:scale(.6);opacity:0}}@keyframes cin{from{transform:scale(1.5);opacity:0;filter:blur(8px)}}@keyframes tin{from{opacity:0;transform:translateY(18px)}}
 </style></head><body>
+<div id="dimdbg"></div>
 <div id="stage" data-w="620" data-h="620"><div class="root paused-dim"><canvas id="cv" width="1240" height="1120"></canvas><div id="grp" class="grp">
  <div class="cover" id="cover"><img id="art" alt=""></div>
+ <div class="idle" id="idle">NO MUSIC PLAYING</div>
  <div class="text"><div class="lab">AURASONIC &nbsp;·&nbsp; <span id="badge"></span></div><div class="title mq-box" id="title"></div><div class="artist mq-box" id="artist"></div><div class="time"><span id="cur"></span> / <span id="dur"></span></div></div></div></div></div>
-<script src="/lib/hub.js"></script><script>
-BGS.pageTheme='aurasonic';
-const $=BGS.$;BGS.bindProgress({cur:$('cur'),dur:$('dur')});
-const cv=$('cv'),cx=cv.getContext('2d'),CX=310,CY=250,R0=134,N=84;let ringT=[];
-BGS.onFrame((dt,now)=>{cx.setTransform(2,0,0,2,0,0);cx.clearRect(0,0,620,560);const pal=BGS.pal;if(!pal)return;const pulse=BGS.audio.pulse||0,fr=BGS.progress().frac;
- $('cover').style.transform=`scale(${1+pulse*.05})`;
- cx.save();cx.translate(CX,CY);cx.lineCap='round';
- // rings that expand on every beat
- if(pulse>.95&&(!ringT.length||now-ringT[ringT.length-1]>260))ringT.push(now);ringT=ringT.filter(t=>now-t<1500);
- for(const t of ringT){const k=(now-t)/1500;cx.beginPath();cx.arc(0,0,R0+26+k*150,0,6.283);cx.strokeStyle=`rgba(${pal.c2rgb.map(Math.round).join(',')},${(1-k)*.7})`;cx.lineWidth=4*(1-k)+1;cx.stroke();}
- // soft base rings
- cx.beginPath();cx.arc(0,0,R0+4+pulse*8,0,6.283);cx.strokeStyle=`rgba(${pal.c1rgb.map(Math.round).join(',')},.9)`;cx.lineWidth=3;cx.shadowColor=pal.c1;cx.shadowBlur=24;cx.stroke();
- // progress arc
- cx.beginPath();cx.arc(0,0,R0-8,-Math.PI/2,-Math.PI/2+fr*6.283);cx.strokeStyle='rgba(255,255,255,.9)';cx.lineWidth=2;cx.shadowBlur=14;cx.shadowColor='#fff';cx.stroke();
- // radial spectrum
- const g=cx.createLinearGradient(-200,0,200,0);g.addColorStop(0,pal.c1);g.addColorStop(.5,pal.c2);g.addColorStop(1,pal.c3);
- cx.strokeStyle=g;cx.lineWidth=6;cx.shadowColor=pal.c2;cx.shadowBlur=14;
- for(let i=0;i<N;i++){const m=i<N/2?i:N-1-i;const v=BGS.bars[Math.floor(m*1.9)%90];const a=-Math.PI/2+i/N*6.283,len=5+v*52;
-  cx.beginPath();cx.moveTo(Math.cos(a)*(R0+16),Math.sin(a)*(R0+16));cx.lineTo(Math.cos(a)*(R0+16+len),Math.sin(a)*(R0+16+len));cx.stroke();}
- cx.restore();});
-BGS.on('track',(t,p,{first})=>{if(!t)return;
- BGS.swap($('grp'),()=>{BGS.marquee($('title'),t.title);BGS.marquee($('artist'),t.artist||'');$('badge').textContent=BGS.sourceLabel(t);},{first,inMs:900});});
+<script src="/lib/hub.js"></script><script src="/lib/bgs-dimension-engine.js"></script><script>
+/* =====================================================================================
+   7. AURASONIC PULSE — reference implementation of the BGS Dimension Engine (4D / 5D / 6D)
+   DIMENSION FLAGS: set a tier to false to switch it off for this style, or override per
+   OBS browser source with ?d4=0  ?d5=0  ?d6=0.  Add ?debug to show the live 5D state label.
+   ===================================================================================== */
+const DIM_FLAGS = { enable4D: true, enable5D: true, enable6D: true };
+
+/* 5D BEHAVIOR TABLE — what each song state means for this style (eased ~600 ms by the engine).
+   reach   spoke length multiplier          density 1 = all 84 spokes, .5 = every other one (sparse)
+   spin    ring rotation, turns per second  bright  spoke brightness / glow
+   crown   0..1 blend into a calm, even crown shape
+   antReach / antBright  how strongly 4D anticipation pre-extends / pre-brightens the spokes
+   burst   0..1 drop burst (thicker spokes + outer halo)                                      */
+const PULSE_BEHAVIOR = {
+  intro:     { reach: 0.62, density: 0.5,  spin: 0.010, bright: 0.78, crown: 0,    antReach: 0.10, antBright: 0.15, burst: 0 },
+  groove:    { reach: 1.00, density: 1,    spin: 0.016, bright: 1.00, crown: 0,    antReach: 0.12, antBright: 0.15, burst: 0 },
+  build:     { reach: 1.10, density: 1,    spin: 0.030, bright: 1.08, crown: 0,    antReach: 0.40, antBright: 0.50, burst: 0 },
+  drop:      { reach: 1.42, density: 1,    spin: 0.045, bright: 1.30, crown: 0,    antReach: 0,    antBright: 0,    burst: 1 },
+  breakdown: { reach: 0.42, density: 1,    spin: 0.006, bright: 0.80, crown: 1,    antReach: 0.10, antBright: 0.10, burst: 0 },
+  outro:     { reach: 0.70, density: 0.75, spin: 0.008, bright: 0.82, crown: 0.35, antReach: 0,    antBright: 0,    burst: 0 },
+  idle:      { reach: 0.20, density: 1,    spin: 0,     bright: 0.45, crown: 0.6,  antReach: 0,    antBright: 0,    burst: 0 }
+};
+
+BGS.pageTheme = 'aurasonic';
+const $ = BGS.$; BGS.bindProgress({ cur: $('cur'), dur: $('dur') });
+const cv = $('cv'), cx = cv.getContext('2d'), CX = 310, CY = 250, R0 = 134, N = 84, RI = R0 + 16, TAU = Math.PI * 2;
+const qs = new URLSearchParams(location.search);
+const DEBUG = qs.has('debug') && !/^(0|false|off|no)$/i.test(qs.get('debug'));
+const PERF = qs.has('perf');
+const reduced = BGS.p('motion', '') === 'reduced' || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+
+// ---- engine: real audio from the hub (Aurasonic phone fft/bands; simulated bars only when no phone is connected)
+const D = BGSDimension.init({
+  source: 'hub', hub: BGS,
+  enable4D: BGS.flag('d4', DIM_FLAGS.enable4D), enable5D: BGS.flag('d5', DIM_FLAGS.enable5D), enable6D: BGS.flag('d6', DIM_FLAGS.enable6D),
+  center: [CX, CY], kickRadius: 300, kickStrength: 420, maxElements: 128,
+  ghostSpacingMs: 60, echoMs: 1200, phaseSpeedRef: 420, reducedMotion: reduced, debug: DEBUG
+});
+D.registerBehavior(PULSE_BEHAVIOR);
+if (qs.get('quality') === 'full') D.setQuality(2); // previews / strong PCs: pin full quality (no auto-degrade)
+// one engine element per spoke tip: 4D trail + beat echo, 6D phase light by EXTENSION velocity
+// ('value' mode: growing spoke = warm hot-pink glow, retracting = cool cyan #35C8FF)
+const tips = [];
+for (let i = 0; i < N; i++) tips.push(D.registerElement('spoke' + i, { mode: 'trail+phase', params: { phase: 'value', echo: true, warmHue: 335, coolHue: 196, speedRef: 420 } }));
+
+// ---- engine events -> this style's reactions
+let ringT = [], rot = -Math.PI / 2, extraTurn = 0, burstT = -1e9;
+D.onKick((s, t) => { ringT.push(performance.now()); });                       // beat rings come from real kicks
+D.onStateChange((s) => { if (s === 'drop') { extraTurn += TAU; burstT = performance.now(); } }); // drop: one extra rotation kick + burst
+
+const rgba = (c, a) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${a})`;
+const crownLen = new Float32Array(N); for (let i = 0; i < N; i++) crownLen[i] = (i % 2 ? 10 : 20) + 6 * (0.5 + 0.5 * Math.cos(i / N * TAU * 6));
+const glowBins = Array.from({ length: 16 }, () => ({ n: 0, r: 0, g: 0, b: 0, a: 0, x: new Float32Array(N), y: new Float32Array(N) }));
+const len = new Float32Array(N), ang = new Float32Array(N), ghostPaths = [], ghostAlpha = new Float32Array(5);
+const dbg = $('dimdbg'); if (DEBUG) dbg.style.display = 'block';
+let dbgAt = 0, lastRaf = 0; const perf = { n: 0, sum: 0, max: 0, samples: [], intervals: [] }; window.__dimPerf = perf;
+
+BGS.onFrame((dt, now) => {
+  const t0 = performance.now();
+  cx.setTransform(2, 0, 0, 2, 0, 0); cx.clearRect(0, 0, 620, 560); const pal = BGS.pal; if (!pal) return;
+  // ---------- engine: analyse -> write elements -> one shared pass ----------
+  D.update(dt);
+  const B = D.getBehavior(), mo = D.getMotion(), ant = D.getAnticipation(), spec = D.getSpectrum(), pulse = D.getPulse(), fr = BGS.progress().frac;
+  const step = Math.min(extraTurn, extraTurn * (1 - Math.exp(-dt / 260))); extraTurn -= step;
+  rot += (B.spin * TAU * dt / 1000) * mo + step;
+  const reach = B.reach * (1 + B.antReach * ant), bright = Math.min(1.6, B.bright + B.antBright * ant);
+  for (let i = 0; i < N; i++) {
+    const m = i < N / 2 ? i : N - 1 - i; const v = spec[Math.min(spec.length - 1, Math.floor(m / (N / 2) * 28))];
+    const live = 5 + v * 52 * reach; len[i] = live + (crownLen[i] * (0.35 + 0.65 * mo) - live) * B.crown;
+    ang[i] = rot + i / N * TAU; const r = RI + len[i];
+    D.set(tips[i], CX + Math.cos(ang[i]) * r, CY + Math.sin(ang[i]) * r, len[i]);
+  }
+  D.commit();
+  // ---------- draw ----------
+  $('cover').style.transform = `scale(${1 + pulse * .05})`;
+  cx.save(); cx.translate(CX, CY); cx.lineCap = 'round';
+  const c1 = pal.c1rgb, c2 = D.mixAccent(pal.c2rgb);
+  // rings that expand on every detected kick
+  const pnow = performance.now(); ringT = ringT.filter((t) => pnow - t < 1500);
+  for (const t of ringT) { const k = (pnow - t) / 1500; cx.beginPath(); cx.arc(0, 0, R0 + 26 + k * 150, 0, TAU); cx.strokeStyle = rgba(c2, (1 - k) * .7 * mo); cx.lineWidth = 4 * (1 - k) + 1; cx.stroke(); }
+  // drop burst halo
+  const bk = (pnow - burstT) / 900;
+  if (B.burst > 0.01 || bk < 1) { const a = Math.max(B.burst * 0.35, bk < 1 ? (1 - bk) * 0.9 : 0) * mo; const hr = RI + 70 + (bk < 1 ? bk * 90 : 0), hw = 10 * (1 - Math.min(1, bk)) + 3; // glow = wide faint stroke + core (no big shadow blur: cheap)
+    cx.beginPath(); cx.arc(0, 0, hr, 0, TAU); cx.strokeStyle = rgba(c1, a * 0.25); cx.lineWidth = hw * 4; cx.stroke(); cx.strokeStyle = rgba(c1, a); cx.lineWidth = hw; cx.stroke(); }
+  // soft base ring
+  cx.beginPath(); cx.arc(0, 0, R0 + 4 + pulse * 8, 0, TAU); cx.strokeStyle = rgba(c1, .9); cx.lineWidth = 3; cx.shadowColor = pal.c1; cx.shadowBlur = 24; cx.stroke();
+  // progress arc
+  cx.beginPath(); cx.arc(0, 0, R0 - 8, -Math.PI / 2, -Math.PI / 2 + fr * TAU); cx.strokeStyle = 'rgba(255,255,255,.9)'; cx.lineWidth = 2; cx.shadowBlur = 14; cx.shadowColor = '#fff'; cx.stroke();
+  cx.shadowBlur = 0;
+  // 4D: the previous beat's ring, persisting as a fading echo (engine echo = spoke tips at the last kick)
+  const e0 = D.echo(tips[0]);
+  if (e0[3] > 0.01) {
+    const ea = e0[3]; cx.beginPath();
+    for (let i = 0; i < N; i++) { const e = D.echo(tips[i]); const x = e[0] - CX, y = e[1] - CY; i ? cx.lineTo(x, y) : cx.moveTo(x, y); }
+    cx.closePath(); cx.strokeStyle = rgba(c2, ea * 0.8); cx.lineWidth = 2; cx.stroke();
+  }
+  // 4D: rotational ghost trails — 5 past positions per spoke (alpha .4 -> .05 from the engine); fast spokes paint arcs
+  let ng = 0;
+  for (let i = 0; i < N; i++) {
+    const g = D.ghosts(tips[i]); ng = g.length / 4; if (!ng) break;
+    for (let k = 0; k < ng; k++) {
+      const o = k * 4; if (g[o + 3] <= 0.004) continue;
+      const gx = g[o] - CX, gy = g[o + 1] - CY, ga = Math.atan2(gy, gx), gr = Math.hypot(gx, gy);
+      let da = ang[i] - ga; da = Math.atan2(Math.sin(da), Math.cos(da));
+      if (Math.abs(da) < 0.012 && Math.abs(g[o + 2] - len[i]) < 1.5) continue; // ghost sits on the live spoke: nothing to echo
+      const p = ghostPaths[k] || (ghostPaths[k] = { segs: [] }); ghostAlpha[k] = g[o + 3];
+      p.segs.push(ga, gr, da); // arcs only on the 3 strongest ghosts (cheap on CPU-raster PCs)
+    }
+  }
+  for (let k = 0; k < ng; k++) {
+    const p = ghostPaths[k]; if (!p || !p.segs.length) continue; const s = p.segs;
+    cx.beginPath();
+    for (let j = 0; j < s.length; j += 3) {
+      const ga = s[j], gr = s[j + 1], da = s[j + 2];
+      cx.moveTo(Math.cos(ga) * RI, Math.sin(ga) * RI); cx.lineTo(Math.cos(ga) * gr, Math.sin(ga) * gr);
+      if (k < 3 && Math.abs(da) > 0.03) { cx.moveTo(Math.cos(ga) * gr, Math.sin(ga) * gr); cx.arc(0, 0, gr, ga, ga + da, da < 0); } // temporary arc
+    }
+    cx.strokeStyle = rgba(c2, ghostAlpha[k] * Math.min(1, bright)); cx.lineWidth = 3.5 - k * 0.4; cx.stroke(); s.length = 0;
+  }
+  // radial spectrum spokes (the original Aurasonic Pulse look); sparse states fade every other spoke
+  const g = cx.createLinearGradient(-200, 0, 200, 0); g.addColorStop(0, pal.c1); g.addColorStop(.5, pal.c2); g.addColorStop(1, pal.c3);
+  cx.strokeStyle = g; cx.lineWidth = 6 + 2 * B.burst; cx.shadowColor = pal.c2; cx.shadowBlur = 14 * bright;
+  const oddA = Math.max(0, Math.min(1, (B.density - 0.5) * 2));
+  for (let pass = 0; pass < 2; pass++) {
+    const a = (pass ? oddA : 1) * Math.min(1, 0.35 + 0.65 * bright); if (a < 0.01) continue;
+    cx.globalAlpha = a; // one stroke per spoke, like the original: keeps each glow (shadow) small and cheap
+    for (let i = pass; i < N; i += 2) { const c = Math.cos(ang[i]), s = Math.sin(ang[i]); cx.beginPath(); cx.moveTo(c * RI, s * RI); cx.lineTo(c * (RI + len[i]), s * (RI + len[i])); cx.stroke(); }
+  }
+  cx.globalAlpha = 1; cx.shadowBlur = 0;
+  if (bright > 1.02) { // pre-brighten (anticipation / drop): extra white-hot core on the spokes
+    cx.globalCompositeOperation = 'lighter'; cx.strokeStyle = `rgba(255,255,255,${Math.min(.5, (bright - 1) * .9)})`; cx.lineWidth = 2; cx.beginPath();
+    for (let i = 0; i < N; i += 1) { if (i % 2 && oddA < .5) continue; const c = Math.cos(ang[i]), s = Math.sin(ang[i]); cx.moveTo(c * (RI + 2), s * (RI + 2)); cx.lineTo(c * (RI + len[i]), s * (RI + len[i])); }
+    cx.stroke(); cx.globalCompositeOperation = 'source-over';
+  }
+  // 6D: phase light on the spoke tips — ADDITIVE over the base palette (engine colour: warm = growing, cool = retracting)
+  if (D.getFlags().enable6D) {
+    // batched: tips are grouped by warm/cool and by brightness bucket, so ~16 fills draw all 84 glows
+    for (let k = 0; k < 16; k++) { glowBins[k].n = 0; }
+    for (let i = 0; i < N; i++) {
+      const p = D.phase(tips[i]); if (p.a < 0.02 || (i % 2 && oddA < 0.5)) continue;
+      const bin = glowBins[(p.r >= p.b ? 0 : 8) + Math.min(7, (p.a * 8) | 0)];
+      if (!bin.n) { bin.r = (p.r * 255) | 0; bin.g = (p.g * 255) | 0; bin.b = (p.b * 255) | 0; bin.a = p.a; }
+      const r = RI + len[i]; bin.x[bin.n] = Math.cos(ang[i]) * r; bin.y[bin.n] = Math.sin(ang[i]) * r; bin.n++;
+    }
+    cx.globalCompositeOperation = 'lighter';
+    for (const bin of glowBins) {
+      if (!bin.n) continue; const a = bin.a, R1 = 5 + 9 * a, R2 = 2 + 3 * a;
+      cx.fillStyle = `rgba(${bin.r},${bin.g},${bin.b},${(a * 0.35).toFixed(3)})`; cx.beginPath();
+      for (let j = 0; j < bin.n; j++) { cx.moveTo(bin.x[j] + R1, bin.y[j]); cx.arc(bin.x[j], bin.y[j], R1, 0, TAU); } cx.fill();
+      cx.fillStyle = `rgba(${bin.r},${bin.g},${bin.b},${Math.min(1, a * 1.2).toFixed(3)})`; cx.beginPath();
+      for (let j = 0; j < bin.n; j++) { cx.moveTo(bin.x[j] + R2, bin.y[j]); cx.arc(bin.x[j], bin.y[j], R2, 0, TAU); } cx.fill();
+    }
+    cx.globalCompositeOperation = 'source-over';
+  }
+  cx.restore();
+  // ---------- ?debug label / ?perf ----------
+  if (DEBUG && now - dbgAt > 120) { dbgAt = now; const st = D.getState(); dbg.innerHTML = `<b>${st.state.toUpperCase()}</b>  ${Math.round(st.confidence * 100)}%\n${D.debugText().replace(/  ·  /g, '\n')}\nframe ${perf.n ? (perf.sum / perf.n).toFixed(2) : '–'} ms`; }
+  const ft = performance.now() - t0; perf.n++; perf.sum += ft; if (ft > perf.max) perf.max = ft; if (PERF) { perf.samples.push(ft); if (lastRaf) perf.intervals.push(t0 - lastRaf); lastRaf = t0; if (perf.samples.length > 3000) { perf.samples.shift(); perf.intervals.shift(); } }
+});
+BGS.on('track', (t, p, { first }) => { if (!t) return;
+  BGS.swap($('grp'), () => { BGS.marquee($('title'), t.title); BGS.marquee($('artist'), t.artist || ''); $('badge').textContent = BGS.sourceLabel(t); }, { first, inMs: 900 }); });
 BGS.bindArt($('cover'));
 BGS.start();
 </script></body></html>
