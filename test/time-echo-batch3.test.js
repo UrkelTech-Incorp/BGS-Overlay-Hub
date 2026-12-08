@@ -121,15 +121,15 @@ test('Time Echo II pages and libs are served', async () => {
   } finally { await hub.stop(); }
 });
 
-test('v1.5.1: dancer echoes stay few and distinct (36: 3 copies, 37: 2, 38: 2), 36 / 37 draw a full human body with a limited turn', () => {
+test('v1.5.1: dancer echoes stay few and distinct (36: 3 copies, 37: 2, 38: 2), 36 / 37 draw a lit human body with a limited turn', () => {
   const copies = (d) => { const m = read(`public/overlays/${d}.html`).match(/copies = (\[\[.*?\]\]),/); assert.ok(m, d + ' copies list'); return JSON.parse(m[1]); };
   const ranges = { echoholo: 3, echoline: 2 };
   for (const [d, n] of Object.entries(ranges)) {
     const c = copies(d); assert.equal(c.length, n, d + ' copy count');
     for (let i = 1; i < c.length; i++) { assert.ok(c[i][0] - c[i - 1][0] >= 120, d + ' copies spaced in time'); assert.ok(c[i][1] - c[i - 1][1] >= 30, d + ' copies spaced in position'); assert.ok(c[i][2] < c[i - 1][2], d + ' older copies fade'); }
-    const html = read(`public/overlays/${d}.html`); assert.match(html, /ED\.human\(/, d + ' human body'); assert.match(html, /yawMax: 0\.\d+/, d + ' limited turn');
+    const html = read(`public/overlays/${d}.html`); assert.match(html, /EB\.build\(/, d + ' human body'); assert.match(html, /yawMax: 0\.\d+/, d + ' limited turn');
   }
-  const l = read('public/overlays/echolight.html'); assert.match(l, /\[\[170, 34, 0\.34\], \[360, 68, 0\.15\]\]/, '38 two distinct echoes');
+  const l = read('public/overlays/echolight.html'); assert.match(l, /\[\[170, 46, 0\.34\], \[360, 92, 0\.15\]\]/, '38 two distinct echoes');
   const ED = loadDance(); const d = ED.dancer({ clips: ['groove'], yaw: 0.4, yawMax: 0.3 }); d.setSong('z');
   let now = 0, worst = 0; for (let i = 0; i < 600; i++) { now += 16; if (i % 10 === 0) d.kick(1.4); d.update(16, AUD({ bass: 0.9, mid: 0.6, treble: 0.4, level: 0.7, pulse: 0.9, motion: 1 }), 1, now); worst = Math.max(worst, Math.abs(d.yaw - 0.4)); }
   assert.ok(worst < 0.3 + 0.2 + 0.01, 'yaw stays near its base angle: ' + worst);
@@ -163,10 +163,43 @@ test('v1.5.2: EchoDance.human builds a full human body from the dancing pose (36
       }
     }
   } finally { delete global.Path2D; }
+  // since v1.5.3 the overlays draw with EchoBody (lit volumetric bodies); ED.human stays in the library for compatibility
+});
+
+// v1.5.3: EchoBody - lit, volumetric humans (union body mask, rim light, glow, anatomy / clothing / face lines, real hands and feet)
+function loadBody() { const win = {}; new Function('window', read('public/lib/echo-body.js'))(win); return win.EchoBody; }
+test('v1.5.3: EchoBody builds a lit human body (one seamless union, hands with fingers, feet / shoes) and 36 / 37 / 38 paint with it', () => {
+  global.Path2D = FakePath;
+  try {
+    const ED = loadDance(), EB = loadBody();
+    const d = ED.dancer({ clips: ['groove', 'twist', 'bounce'], yaw: 0.5 }); d.setSong('body');
+    for (const [name, a] of [['silent', AUD({ playing: false })], ['dancing', AUD({ bass: 0.8, mid: 0.6, treble: 0.4, level: 0.7, pulse: 0.8, motion: 1 })]]) {
+      let now = 0;
+      for (let rep = 0; rep < 4; rep++) {
+        for (let i = 0; i < 40; i++) { now += 16; d.update(16, a, 1, now); }
+        const p = d.pose2d(400, 600, 0.25, new Float32Array(52));
+        for (const look of [{ build: 'male', clothes: 'jacket', hair: 'short', feet: 'shoes' }, { build: 'female', hair: 'pony', feet: 'bare' }, { build: 'female', hair: 'long', feet: 'bare', swing: [10, -4] }]) {
+          const F = EB.build(p, 0.25, look);
+          // torso, neck, head, hair (+ tail), 2 x (upper arm, forearm, palm, 4 fingers x 2 joints, thumb x 2), 2 x (thigh, calf, foot)
+          assert.ok(F.parts >= 4 + 2 * 13 + 6, name + ' body parts: ' + F.parts);
+          for (const q of F.outlines) { let ar = 0; for (let i = 0; i < q.length; i++) { const u = q[i], v = q[(i + 1) % q.length]; ar += u[0] * v[1] - v[0] * u[1]; } assert.ok(ar >= 0, name + ' every part wound the same way (seamless union)'); }
+          assert.ok(F.major.length < F.parts, 'fingers are not in the major outline');
+          assert.ok(F.head.r > 20 && F.head.r < 45, name + ' head size ' + F.head.r);
+          assert.ok(F.lines.ops > 10 && F.fine.ops > 10, name + ' anatomy / clothing / face lines');
+          const torso = F.outlines[0], xs = torso.map((q) => q[0]), ys = torso.map((q) => q[1]);
+          assert.ok(Math.max(...xs) - Math.min(...xs) > 40 && Math.max(...ys) - Math.min(...ys) > 100, name + ' torso has real mass');
+          for (let j = 0; j < 26; j++) assert.ok(p[j * 2] >= F.bb[0] && p[j * 2] <= F.bb[2] && p[j * 2 + 1] >= F.bb[1] && p[j * 2 + 1] <= F.bb[3], name + ' bounds cover joint ' + j);
+        }
+      }
+    }
+  } finally { delete global.Path2D; }
   const looks = { echoholo: /hair: 'pony'/, echoline: /clothes: 'jacket'/, echolight: /hair: 'long'/ };
   for (const [d, re] of Object.entries(looks)) {
     const html = read(`public/overlays/${d}.html`);
-    assert.match(html, /ED\.human\(/, d + ' human body'); assert.match(html, /ED\.paintHuman\(/, d + ' human painter'); assert.match(html, re, d + ' look');
-    assert.match(html, /ED\.swing\(/, d + ' hair swing'); assert.doesNotMatch(html, /ED\.path\(/, d + ' no stick-figure skeleton lines');
+    assert.match(html, /\/lib\/echo-body\.js/, d + ' loads EchoBody'); assert.match(html, /EB\.build\(/, d + ' builds the body'); assert.match(html, /EB\.paint\(/, d + ' paints the lit body');
+    assert.match(html, re, d + ' look'); assert.match(html, /ED\.swing\(/, d + ' hair swing'); assert.match(html, /occlude: 0\.\d+/, d + ' current body hides the ghosts behind it');
+    assert.match(html, /EB\.lite = D\.getStats\(\)\.quality < 2/, d + ' lighter rendering when the engine steps quality down');
+    assert.doesNotMatch(html, /ED\.path\(|ED\.paintHuman\(/, d + ' no stick lines / flat outlines');
   }
+  for (const d of ['echostage', 'echocity', 'echosunset']) assert.doesNotMatch(read(`public/overlays/${d}.html`), /echo-body\.js/, d + ' unchanged');
 });

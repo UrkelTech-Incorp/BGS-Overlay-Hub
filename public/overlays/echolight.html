@@ -23,7 +23,7 @@
   <div class="tmw" id="tmw"><div class="tm"><span id="cur"></span><div class="bar"><i id="sc"></i></div><span id="dur"></span></div></div></div>
  <div class="te-idle" id="idle">NO MUSIC PLAYING</div>
 </div></div>
-<script src="/lib/hub.js"></script><script src="/lib/bgs-dimension-engine.js"></script><script src="/lib/time-echo.js"></script><script src="/lib/echo-dance.js"></script><script>
+<script src="/lib/hub.js"></script><script src="/lib/bgs-dimension-engine.js"></script><script src="/lib/time-echo.js"></script><script src="/lib/echo-dance.js"></script><script src="/lib/echo-body.js"></script><script>
 /* 38. ECHO LIGHTNING — dimension engine (4D / 5D / 6D), ?d4=0 ?d5=0 ?d6=0, ?layout=portrait|landscape
    DANCE          two EchoDance figures driven by the FFT: loudness = how much, hub tempo = how fast, bass = knee bounce
                   + big hops (left leaper) and turns on kicks, mids = arm swings, treble = hand flicks; treble also sets
@@ -43,7 +43,7 @@ const LIGHT_BEHAVIOR = {
   idle:      { crackle: 0.2, branches: 0,   glow: 0.5, echo: 0 }
 };
 BGS.pageTheme = 'aurasonic';
-const $ = BGS.$, TE = TimeEcho, ED = EchoDance, C = TE.C, TAU = TE.TAU, rgba = TE.rgba;
+const $ = BGS.$, TE = TimeEcho, ED = EchoDance, EB = EchoBody, C = TE.C, TAU = TE.TAU, rgba = TE.rgba;
 const GOLD = [255, 196, 48], AMBER = [255, 160, 40], WHITE = [255, 250, 224]; // the concept's lightning gold
 const bx = $('cvB').getContext('2d'), fx = $('cvF').getContext('2d');
 const place = (el, x, y, w, h) => { el.style.left = x + 'px'; el.style.top = y + 'px'; if (w != null) el.style.width = w + 'px'; if (h != null) el.style.height = h + 'px'; };
@@ -68,13 +68,13 @@ let burst = [0, 0], seed = 1, seedAt = 0;
 D.onKick((s) => { dancers.forEach((d) => d.kick(s)); burst = [s, s]; });
 BGS.bindArt($('tile'));
 const P2 = [new Float32Array(52), new Float32Array(52)];
-/** two lightning humans: a real body shape (head, hair, shoulders, chest, waist, hips, tapered limbs, hands, shoes) whose outline
-    is a crackling bolt; dark body fill keeps far limbs behind the torso; hair and clothing seams are drawn in light */
-const LOOKS = [{ build: 'male', hair: 'short' }, { build: 'female', hair: 'long' }];
-function boltOutline(cx, Hm, gi, rnd, disp) {
+/** two humans made of light (EchoBody: real body shape, lit from inside, rim light, anatomy + hair lines), with crackling
+    bolts running along the body outline and branches off the limbs */
+const LOOKS = [{ build: 'male', hair: 'short', feet: 'bare' }, { build: 'female', hair: 'long', feet: 'bare' }];
+function boltOutline(F, rnd, disp) {
   const path = new Path2D(), pc = { moveTo: (x, y) => path.moveTo(x, y), lineTo: (x, y) => path.lineTo(x, y) };
-  for (const line of Hm.sides[gi]) { path.moveTo(line[0][0], line[0][1]); for (let i = 1; i < line.length; i++) ED.bolt(pc, line[i - 1][0], line[i - 1][1], line[i][0], line[i][1], disp * 5, rnd, 2); }
-  if (gi === 1) { const h = Hm.head; for (let i = 0; i <= 14; i++) { const t = i / 14 * TAU, r = h.r * (1.02 + (rnd() - 0.5) * 0.12 * disp * 4); i ? path.lineTo(h.x + Math.cos(t) * r, h.y + Math.sin(t) * r) : path.moveTo(h.x + r, h.y); } }
+  for (const q of F.major) { const n = q.length, st = Math.max(1, Math.round(n / 14)); path.moveTo(q[0][0], q[0][1]);
+    for (let i = st; i <= n; i += st) { const a = q[(i - st) % n], b = q[i % n]; ED.bolt(pc, a[0], a[1], b[0], b[1], disp * 6, rnd, 2); } }
   return path;
 }
 function strokeBolt(cx, path, a, hot) {
@@ -84,7 +84,7 @@ function strokeBolt(cx, path, a, hot) {
 }
 TE.frame((dt) => {
   if (!L) return; const W = TE.W, H = TE.H, dpr = TE.dpr;
-  D.update(dt);
+  D.update(dt); EB.lite = D.getStats().quality < 2;
   const B = D.getBehavior(), mo = D.getMotion(), pulse = D.getPulse(), a = ED.audio(D, BGS), sp = TE.speed * (TE.REDUCED ? 0.6 : 1);
   dancers.forEach((d, k) => { const F = L.f[k]; d.update(dt, a, sp); const p = d.pose2d(F.cx, F.fy, F.s, P2[k]); D.set(hD[k], p[0], p[1], d.drive * 100); });
   D.commit();
@@ -96,13 +96,16 @@ TE.frame((dt) => {
     // 4D time lapse: dim gold strokes of the real past poses
     const gh = D.ghosts(hD[k]), ng = gh.length / 4;
     const dr = Math.min(1, d.drive * 1.8);   // only TWO distinct echoes (poses 170 / 360 ms ago), pushed back and faded fast
-    [[170, 34, 0.34], [360, 68, 0.15]].forEach(([ms, off, al], j) => { const a0 = ng > j + 1 ? al * B.echo * dr : 0; if (a0 < 0.02) return; const q = d.ghostAt(ms, F.cx - (k ? -1 : 1) * off * dr, F.fy, s); if (!q) return;
-      ED.paintHuman(bx, ED.human(q, s, LOOKS[k]), { glow: [rgba(AMBER, 0.35), 6], edge: [[rgba(GOLD, 1), 1.8]], ink: rgba(TE.mix([16, 25, 35], GOLD, 0.06), 1), alpha: a0 * 1.6 }); });
+    [[170, 46, 0.34], [360, 92, 0.15]].forEach(([ms, off, al], j) => { const a0 = ng > j + 1 ? al * B.echo * dr : 0; if (a0 < 0.02) return; const q = d.ghostAt(ms, F.cx - (k ? -1 : 1) * off * dr, F.fy, s); if (!q) return;
+      EB.paint(bx, EB.build(q, s, LOOKS[k]), { alpha: Math.min(1, a0 * 2), body: [rgba(GOLD, 0.24), rgba(AMBER, 0.12)], rims: [[rgba(WHITE, 0.7), 1.1, 0], [rgba(GOLD, 1), 3, 1]] }); });
     const rnd = ED.rng(seed * 7 + k * 101), disp = (0.18 + 0.4 * a.treble) * B.crackle * (0.3 + 0.7 * mo) + 0.06;
-    const hot = Math.min(1, ph.a + pulse * 0.5), sw = ED.swing(d, p, F.cx, F.fy, s), Hm = ED.human(p, s, { ...LOOKS[k], swing: sw }), ba = Math.min(1, (0.7 + 0.3 * mo) * B.glow);
+    const hot = Math.min(1, ph.a + pulse * 0.5), sw = ED.swing(d, p, F.cx, F.fy, s), Fb = EB.build(p, s, { ...LOOKS[k], swing: sw }), ba = Math.min(1, (0.7 + 0.3 * mo) * B.glow);
     bx.globalAlpha = 0.25 + 0.25 * pulse; bx.drawImage(TE.soft(AMBER), p[0] - 170, p[1] - 220, 340, 380); bx.globalAlpha = 1;
-    ED.paintHuman(bx, Hm, { glow: [rgba(AMBER, 0.22 * ba), 10], post: (c, Hh, gi) => { strokeBolt(c, boltOutline(c, Hh, gi, rnd, disp), ba, hot); if (gi === 1) for (const hp of Hh.hair) { c.strokeStyle = rgba(AMBER, 0.3 * ba); c.lineWidth = 6; c.stroke(hp); c.strokeStyle = rgba(TE.mix(GOLD, WHITE, 0.5), 0.9 * ba); c.lineWidth = 1.4; c.stroke(hp); } }, ink: rgba(TE.mix([16, 25, 35], GOLD, 0.1 + 0.08 * pulse), 0.85),
-      detail: [rgba(TE.mix(GOLD, WHITE, 0.4), 0.75 * ba), 1.2] });
+    EB.paint(bx, Fb, { occlude: 0.75, glow: [rgba(AMBER, 1), 16, 0.6 * ba], body: [rgba(GOLD, 0.13 + 0.08 * pulse), rgba(AMBER, 0.06)],
+      rims: [[rgba(WHITE, ba), 1.3, 0], [rgba(TE.mix(GOLD, WHITE, hot * 0.4), ba), 4, 1], [rgba(AMBER, 0.45 * ba), 11, 6]],
+      lines: [rgba(TE.mix(GOLD, WHITE, 0.3), 0.4 * ba), 1.1], fineLines: [rgba(GOLD, 0.3 * ba), 0.8], contour: [rgba(GOLD, 0.7 * ba), 1.2],
+      edgeBand: 6, edgeFx: (c) => { const bp = boltOutline(Fb, rnd, disp * 1.6); c.strokeStyle = rgba(TE.mix(GOLD, WHITE, 0.5 + hot * 0.5), ba); c.lineWidth = 2.6; c.stroke(bp); c.strokeStyle = rgba(WHITE, ba); c.lineWidth = 1; c.stroke(bp); } });
+    bx.globalCompositeOperation = 'lighter';
     // side branches off the limbs: treble + kick bursts
     burst[k] = Math.max(0, burst[k] - dt / 400);
     const nb = Math.round(((1 + a.treble * 4) * B.branches + burst[k] * 5) * d.drive);

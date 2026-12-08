@@ -16,7 +16,7 @@ const { PcAudioSource } = require('./sources/pcaudio');
 const { AudioArbiter } = require('./audio/arbiter');
 const { sampleTrack } = require('./sources/mock');
 
-const VERSION = '1.5.2';
+const VERSION = '1.5.3';
 const PUBLIC = path.join(__dirname, '..', 'public');
 const OVERLAYS = ['card', 'chrome', 'vinyl', 'spectrum', 'glitch', 'minimal', 'pulse', 'ticker', 'splash', 'waveform', 'drip', 'hex', 'warp', 'suit', 'duo',
   // Depth pack: 13 3D styles (public/lib/fx.js + depth3d.js)

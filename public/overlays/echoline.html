@@ -24,7 +24,7 @@
   <div class="tmw" id="tmw"><div class="tm"><span id="cur"></span><div class="bar"><i id="sc"></i></div><span id="dur"></span></div><div class="lab" style="margin-top:8px;font-size:10px;opacity:.7"><span id="badge" class="badge"></span></div></div></div>
  <div class="te-idle" id="idle">NO MUSIC PLAYING</div>
 </div></div>
-<script src="/lib/hub.js"></script><script src="/lib/bgs-dimension-engine.js"></script><script src="/lib/time-echo.js"></script><script src="/lib/echo-dance.js"></script><script>
+<script src="/lib/hub.js"></script><script src="/lib/bgs-dimension-engine.js"></script><script src="/lib/time-echo.js"></script><script src="/lib/echo-dance.js"></script><script src="/lib/echo-body.js"></script><script>
 /* 37. ECHO LINE DANCER — dimension engine (4D / 5D / 6D), ?d4=0 ?d5=0 ?d6=0, ?layout=portrait|landscape
    DANCE          EchoDance mocap (limited body turn so the dancer stays readable) driven by the FFT: loudness = how much, hub tempo = how fast, bass = knee bounce and
                   hops / turns on kicks (with a spark burst at both feet), mids = arm swings, treble = hand flicks + sparks
@@ -43,7 +43,7 @@ const LINE_BEHAVIOR = {
   idle:      { glow: 0.45, sparks: 0, echo: 0, panel: 0.4 }
 };
 BGS.pageTheme = 'aurasonic';
-const $ = BGS.$, TE = TimeEcho, ED = EchoDance, C = TE.C, TAU = TE.TAU, rgba = TE.rgba;
+const $ = BGS.$, TE = TimeEcho, ED = EchoDance, EB = EchoBody, C = TE.C, TAU = TE.TAU, rgba = TE.rgba;
 const ORANGE = [255, 140, 44], HOT = [255, 196, 120], CREAM = [255, 226, 196]; // the concept's warm line glow
 const bx = $('cvB').getContext('2d'), fx = $('cvF').getContext('2d');
 const place = (el, x, y, w, h) => { el.style.left = x + 'px'; el.style.top = y + 'px'; if (w != null) el.style.width = w + 'px'; if (h != null) el.style.height = h + 'px'; };
@@ -67,18 +67,22 @@ const P2 = new Float32Array(52);
 function burst(n, sp) { const p = dancer.pose2d(L.cx, L.fy, L.s, P2); for (const j of [4, 8]) for (let i = 0; i < n; i++) { const a = -Math.PI / 2 + (Math.random() - 0.5) * 2.6, v = 80 + Math.random() * 260 * sp; sparks.spawn(p[j * 2], p[j * 2 + 1], Math.cos(a) * v, Math.sin(a) * v, 350 + Math.random() * 500, 1.6 + Math.random() * 2.4, Math.random() < 0.4 ? C.white : (Math.random() < 0.5 ? ORANGE : HOT), 520); } }
 D.onKick((s) => { dancer.kick(s); if (L && dancer.drive > 0.2) burst(Math.round(10 * s * D.getBehavior().sparks), s); });
 BGS.bindArt($('tile'));
-/** one dancer copy: a real-looking clothed human (jacket, pants, shoes, short hair) in glowing orange line art.
-    Dark body fill hides whatever is behind it, so far limbs / ghosts never tangle through the figure. */
-const LOOK = { build: 'male', clothes: 'jacket', hair: 'short' };
+/** one dancer copy: a clothed human (jacket, pants, sneakers, short hair) drawn as glowing warm line art over a lit body:
+    soft outer glow, faint warm body, hot rim light from the silhouette, clothing folds / seams / face as lines (EchoBody) */
+const LOOK = { build: 'male', clothes: 'jacket', hair: 'short', feet: 'shoes' };
 function fig(q, s, o) {
-  const Hm = ED.human(q, s, { ...LOOK, swing: o.sw });
-  ED.paintHuman(bx, Hm, { glow: o.glow > 0.01 ? [rgba(ORANGE, o.glow), o.wide] : null, edge: [[rgba(o.hot, o.edge), 3.4], [rgba(CREAM, o.core), 1.3]],
-    ink: rgba(TE.mix([16, 25, 35], ORANGE, o.fill), o.ink), detail: o.det ? [rgba(TE.mix(ORANGE, CREAM, 0.3), o.det), 1.2] : null, alpha: o.alpha });
+  const F = EB.build(q, s, { ...LOOK, swing: o.sw });
+  EB.paint(bx, F, o.ghost
+    ? { alpha: o.alpha, body: [rgba(ORANGE, 0.2), rgba(ORANGE, 0.1)], rims: [[rgba(CREAM, 0.9), 1.1, 0], [rgba(ORANGE, 1), 3, 1]] }
+    : o.mirror ? { alpha: o.alpha, rims: [[rgba(ORANGE, 1), 2, 0]] }
+    : { alpha: o.alpha, occlude: 0.85, glow: [rgba(ORANGE, 1), 12, o.glow], body: [rgba(ORANGE, 0.05), rgba(ORANGE, 0.02)],
+        rims: [[rgba(CREAM, o.core), 1.2, 0], [rgba(o.hot, o.edge), 3, 1], [rgba(ORANGE, 0.13), 9, 6]],
+        lines: [rgba(HOT, 0.85 * o.det), 1.4], fineLines: [rgba(ORANGE, 0.6 * o.det), 1], contour: [rgba(CREAM, 0.85 * o.det), 1.4] });
 }
 let wav = 0;
 TE.frame((dt) => {
   if (!L) return; const W = TE.W, H = TE.H, dpr = TE.dpr, { cx, fy, s } = L;
-  D.update(dt);
+  D.update(dt); EB.lite = D.getStats().quality < 2;
   const B = D.getBehavior(), mo = D.getMotion(), pulse = D.getPulse(), a = ED.audio(D, BGS), sp = TE.speed * (TE.REDUCED ? 0.6 : 1);
   dancer.update(dt, a, sp); const p = dancer.pose2d(cx, fy, s, P2); D.set(hD, p[0], p[1], dancer.drive * 100); D.commit();
   bx.setTransform(dpr, 0, 0, dpr, 0, 0); bx.clearRect(0, 0, W, H);
@@ -86,17 +90,17 @@ TE.frame((dt) => {
   // floor glow + reflection
   bx.globalAlpha = 0.35 + 0.4 * pulse; bx.drawImage(TE.soft(ORANGE), cx - 260, fy - 26, 520, 52); bx.globalAlpha = 1;
   const sw = ED.swing(dancer, p, cx, fy, s);
-  bx.save(); bx.translate(0, fy * 2); bx.scale(1, -1); ED.paintHuman(bx, ED.human(p, s, LOOK), { edge: [[rgba(ORANGE, 0.13 * B.glow), 2]] }); bx.restore();
+  bx.save(); bx.translate(0, fy * 2); bx.scale(1, -1); fig(p, s, { mirror: true, alpha: 0.16 * B.glow }); bx.restore();
   // 4D ghost copies: only TWO, the real poses 160 / 340 ms ago, each pushed back (left) so it reads as a separate ghost, fading fast
-  const gh = D.ghosts(hD), copies = [[160, 54, 0.55], [340, 108, 0.26]], dr = Math.min(1, dancer.drive * 1.8);
+  const gh = D.ghosts(hD), copies = [[160, 64, 0.55], [340, 128, 0.26]], dr = Math.min(1, dancer.drive * 1.8);
   for (let k = copies.length - 1; k >= 0; k--) {
     const [ms, off, al] = copies[k], a0 = gh.length > 4 * (k + 1) ? al * B.echo * dr : 0; if (a0 < 0.03) continue;
     const q = dancer.ghostAt(ms, cx - off * dr, fy, s); if (!q) continue;
-    fig(q, s, { alpha: 0.75 * a0 / al, ink: 1, fill: 0.06, wide: 7, glow: 0.14, hot: ORANGE, edge: 0.7, core: 0.3, det: 0 });
+    fig(q, s, { ghost: true, alpha: Math.min(1, 1.8 * a0) });
   }
   // the dancer: the brightest, clearest figure (6D: hotter when moving fast)
   const ph = D.phase(hD), heat = Math.min(1, ph.a * 0.9 + pulse * 0.4), gl = (0.7 + 0.3 * mo) * B.glow;
-  fig(p, s, { sw, ink: 0.97, fill: 0.16, wide: 10, glow: Math.min(1, 0.22 * gl), hot: TE.mix(ORANGE, HOT, heat), edge: Math.min(1, 0.95 * gl), core: Math.min(1, 0.95 * gl), det: Math.min(1, 0.8 * gl) });
+  fig(p, s, { sw, alpha: 1, glow: Math.min(1, 0.5 * gl), hot: TE.mix(ORANGE, HOT, heat), edge: Math.min(1, 0.95 * gl), core: Math.min(1, 0.95 * gl), det: Math.min(1, gl) });
   if (ph.a > 0.03) { bx.globalAlpha = Math.min(0.7, ph.a * 0.5); bx.drawImage(TE.soft(ORANGE), p[0] - 180, p[1] - 240, 360, 360); bx.globalAlpha = 1; }
   for (const j of [4, 8]) { const gz = 16 + 46 * (a.bass * 0.6 + pulse * 0.6) * mo; bx.drawImage(TE.glow(HOT), p[j * 2] - gz / 2, p[j * 2 + 1] - gz / 2, gz, gz); }
   if (a.playing && dancer.drive > 0.2 && Math.random() < a.treble * B.sparks * dt / 40) burst(1, 0.6);

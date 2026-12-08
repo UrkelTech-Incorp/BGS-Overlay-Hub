@@ -795,9 +795,9 @@
   "shot": "groove",
   "state": "groove",
   "src": "phone-fft",
-  "frames": 294,
-  "avg": 19.42210884351714,
-  "p95": 29.299999997019768,
+  "frames": 185,
+  "avg": 36.35945945937891,
+  "p95": 76.20000000298023,
   "art": [
    {
     "on": true,
@@ -833,8 +833,8 @@
   "dancers": [
    {
     "clip": "patch",
-    "drive": 0.77,
-    "frame": 265.1
+    "drive": 0.82,
+    "frame": 248.6
    }
   ],
   "errors": []
@@ -846,8 +846,8 @@
   "state": "drop",
   "src": "phone-fft",
   "frames": 300,
-  "avg": 21.63766666683058,
-  "p95": 29.5,
+  "avg": 30.301333333229024,
+  "p95": 39.400000005960464,
   "art": [
    {
     "on": true,
@@ -884,7 +884,7 @@
    {
     "clip": "bounce",
     "drive": 1,
-    "frame": 514.6
+    "frame": 519.4
    }
   ],
   "errors": []
@@ -895,9 +895,9 @@
   "shot": "paused",
   "state": "idle",
   "src": "simulated",
-  "frames": 287,
-  "avg": 4.75644599295867,
-  "p95": 7,
+  "frames": 275,
+  "avg": 11.71163636372848,
+  "p95": 16.399999998509884,
   "art": [
    {
     "on": true,
@@ -945,9 +945,9 @@
   "shot": "portrait",
   "state": "groove",
   "src": "phone-fft",
-  "frames": 300,
-  "avg": 21.419333333472412,
-  "p95": 24.200000002980232,
+  "frames": 240,
+  "avg": 32.33375000013039,
+  "p95": 38.899999998509884,
   "art": [
    {
     "on": true,
@@ -983,8 +983,8 @@
   "dancers": [
    {
     "clip": "patch",
-    "drive": 0.73,
-    "frame": 302.5
+    "drive": 0.81,
+    "frame": 305.6
    }
   ],
   "errors": []
@@ -996,8 +996,8 @@
   "state": "drop",
   "src": "phone-fft",
   "frames": 300,
-  "avg": 20.718999999761582,
-  "p95": 24.5,
+  "avg": 35.021333333427705,
+  "p95": 43.600000001490116,
   "art": [
    {
     "on": true,
@@ -1034,7 +1034,7 @@
    {
     "clip": "bounce",
     "drive": 1,
-    "frame": 540.1
+    "frame": 525.7
    }
   ],
   "errors": []
@@ -1045,9 +1045,9 @@
   "shot": "groove",
   "state": "groove",
   "src": "phone-fft",
-  "frames": 300,
-  "avg": 10.635000000198682,
-  "p95": 13.899999998509884,
+  "frames": 216,
+  "avg": 31.765740740733843,
+  "p95": 43.899999998509884,
   "art": [
    {
     "on": true,
@@ -1082,9 +1082,9 @@
   ],
   "dancers": [
    {
-    "clip": "bounce",
+    "clip": "groove",
     "drive": 0.73,
-    "frame": 168.5
+    "frame": 177.5
    }
   ],
   "errors": []
@@ -1096,8 +1096,8 @@
   "state": "drop",
   "src": "phone-fft",
   "frames": 300,
-  "avg": 8.980666666428249,
-  "p95": 12,
+  "avg": 34.8576666666319,
+  "p95": 49.100000001490116,
   "art": [
    {
     "on": true,
@@ -1134,7 +1134,7 @@
    {
     "clip": "whirl",
     "drive": 1,
-    "frame": 419.1
+    "frame": 433.7
    }
   ],
   "errors": []
@@ -1145,9 +1145,9 @@
   "shot": "paused",
   "state": "idle",
   "src": "simulated",
-  "frames": 282,
-  "avg": 0.5475177304911698,
-  "p95": 0.7000000029802322,
+  "frames": 248,
+  "avg": 14.814112903370011,
+  "p95": 19.5,
   "art": [
    {
     "on": true,
@@ -1195,9 +1195,9 @@
   "shot": "portrait",
   "state": "groove",
   "src": "phone-fft",
-  "frames": 300,
-  "avg": 10.96166666649282,
-  "p95": 13.900000005960464,
+  "frames": 245,
+  "avg": 31.573877551300185,
+  "p95": 39.69999999552965,
   "art": [
    {
     "on": true,
@@ -1234,7 +1234,7 @@
    {
     "clip": "groove",
     "drive": 0.7,
-    "frame": 208.3
+    "frame": 208.6
    }
   ],
   "errors": []
@@ -1246,8 +1246,8 @@
   "state": "drop",
   "src": "phone-fft",
   "frames": 300,
-  "avg": 7.276666666865349,
-  "p95": 11.100000001490116,
+  "avg": 43.269666666885215,
+  "p95": 66.60000000149012,
   "art": [
    {
     "on": true,
@@ -1284,7 +1284,7 @@
    {
     "clip": "whirl",
     "drive": 1,
-    "frame": 448.6
+    "frame": 432.7
    }
   ],
   "errors": []
@@ -1295,9 +1295,64 @@
   "shot": "groove",
   "state": "groove",
   "src": "phone-fft",
-  "frames": 278,
-  "avg": 14.70899280554635,
-  "p95": 20.899999998509884,
+  "frames": 120,
+  "avg": 62.97416666677842,
+  "p95": 98,
+  "art": [
+   {
+    "on": true,
+    "ph": false
+   }
+  ],
+  "fit": [
+   {
+    "id": "title",
+    "mode": "one-line",
+    "lines": 1,
+    "text": "Crimson Static (Sample)"
+   },
+   {
+    "id": "artist",
+    "mode": "one-line",
+    "lines": 1,
+    "text": "Demo Collective"
+   }
+  ],
+  "clip": [
+   {
+    "id": "title",
+    "inside": true,
+    "over": false
+   },
+   {
+    "id": "artist",
+    "inside": true,
+    "over": false
+   }
+  ],
+  "dancers": [
+   {
+    "clip": "twist",
+    "drive": 0.77,
+    "frame": 128.3
+   },
+   {
+    "clip": "lambada",
+    "drive": 0.77,
+    "frame": 233.2
+   }
+  ],
+  "errors": []
+ },
+ {
+  "style": "echolight",
+  "number": 38,
+  "shot": "drop",
+  "state": "drop",
+  "src": "phone-fft",
+  "frames": 210,
+  "avg": 80.21952380960187,
+  "p95": 91.70000000298023,
   "art": [
    {
     "on": true,
@@ -1333,68 +1388,13 @@
   "dancers": [
    {
     "clip": "whirl",
-    "drive": 0.78,
-    "frame": 161.1
+    "drive": 1,
+    "frame": 245
    },
    {
     "clip": "patch",
-    "drive": 0.78,
-    "frame": 291.8
-   }
-  ],
-  "errors": []
- },
- {
-  "style": "echolight",
-  "number": 38,
-  "shot": "drop",
-  "state": "drop",
-  "src": "phone-fft",
-  "frames": 300,
-  "avg": 16.89599999996523,
-  "p95": 19.5,
-  "art": [
-   {
-    "on": true,
-    "ph": false
-   }
-  ],
-  "fit": [
-   {
-    "id": "title",
-    "mode": "one-line",
-    "lines": 1,
-    "text": "Crimson Static (Sample)"
-   },
-   {
-    "id": "artist",
-    "mode": "one-line",
-    "lines": 1,
-    "text": "Demo Collective"
-   }
-  ],
-  "clip": [
-   {
-    "id": "title",
-    "inside": true,
-    "over": false
-   },
-   {
-    "id": "artist",
-    "inside": true,
-    "over": false
-   }
-  ],
-  "dancers": [
-   {
-    "clip": "bounce",
     "drive": 1,
-    "frame": 384.8
-   },
-   {
-    "clip": "groove",
-    "drive": 1,
-    "frame": 594.2
+    "frame": 399.8
    }
   ],
   "errors": []
@@ -1405,9 +1405,9 @@
   "shot": "paused",
   "state": "idle",
   "src": "simulated",
-  "frames": 285,
-  "avg": 0.8077192979946471,
-  "p95": 1,
+  "frames": 103,
+  "avg": 41.39611650554879,
+  "p95": 46.80000000447035,
   "art": [
    {
     "on": true,
@@ -1460,9 +1460,9 @@
   "shot": "portrait",
   "state": "groove",
   "src": "phone-fft",
-  "frames": 300,
-  "avg": 15.718999999736747,
-  "p95": 17.899999998509884,
+  "frames": 180,
+  "avg": 46.12444444435338,
+  "p95": 53.5,
   "art": [
    {
     "on": true,
@@ -1498,13 +1498,13 @@
   "dancers": [
    {
     "clip": "whirl",
-    "drive": 0.74,
-    "frame": 190.6
+    "drive": 0.79,
+    "frame": 187.7
    },
    {
     "clip": "patch",
-    "drive": 0.74,
-    "frame": 332.9
+    "drive": 0.79,
+    "frame": 323.4
    }
   ],
   "errors": []
@@ -1516,8 +1516,8 @@
   "state": "drop",
   "src": "phone-fft",
   "frames": 300,
-  "avg": 16.120333333412805,
-  "p95": 18.100000001490116,
+  "avg": 51.72133333360156,
+  "p95": 61.19999999552965,
   "art": [
    {
     "on": true,
@@ -1554,12 +1554,12 @@
    {
     "clip": "bounce",
     "drive": 1,
-    "frame": 406.8
+    "frame": 351
    },
    {
     "clip": "groove",
     "drive": 1,
-    "frame": 621.4
+    "frame": 540.1
    }
   ],
   "errors": []
