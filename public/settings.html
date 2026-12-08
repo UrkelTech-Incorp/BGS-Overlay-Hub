@@ -63,6 +63,8 @@ input[type=text],input[type=password],select{width:100%;background:#0b0d14;color
 
 <div class="panel" style="margin-top:16px"><b>Aurasonic phone (Android)</b><div class="small">In the Aurasonic Link app, enter this PC address and connect (same Wi-Fi). Then play SoundCloud or any player on the phone:</div>
  <div id="ips" style="margin-top:8px"></div></div>
+<div class="panel" style="margin-top:16px"><b>PC audio (what your PC is playing)</b><div class="small">The hub listens to your PC's sound output (Spotify, AIMP, browser, games) and feeds the overlays a real spectrum, no phone needed. The Aurasonic phone wins when it is connected. Start the hub with <code>--no-pc-audio</code> to turn this off.</div>
+ <div id="pcAudio" class="small" style="margin-top:8px">Checking…</div></div>
 </div><div id="toast"></div>
 <script>
 const $=id=>document.getElementById(id);const toast=m=>{const t=$('toast');t.textContent=m;t.classList.add('on');setTimeout(()=>t.classList.remove('on'),2200)};
@@ -123,7 +125,7 @@ $('lfSave').onclick=async()=>{CFG=await api('/api/config',{sources:{lastfm:{enab
 $('spConn').onclick=async()=>{const r=await api('/api/spotify/connect',{clientId:$('spId').value.trim()});if(r.error){$('spMsg').textContent=r.error;return}location.href=r.url};
 $('spDisc').onclick=async()=>{await api('/api/spotify/disconnect',{});toast('Spotify disconnected')};
 $('test').onclick=()=>api('/api/test',{on:true,index:Math.floor(Math.random()*4),positionMs:20000});$('stopTest').onclick=()=>api('/api/test',{on:false});
-function connect(){const ws=new WebSocket(`ws://${location.host}/ws`);ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.type!=='state')return;ST=m.sources;const t=m.track;
+function connect(){const ws=new WebSocket(`ws://${location.host}/ws`);ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.type!=='state')return;ST=m.sources;const t=m.track;{const p=m.sources.pcaudio||{},au=(m.audio&&m.audio.active)||null;$('pcAudio').innerHTML='<b>'+(p.state==='ok'?'●':'○')+' '+(String(p.message||p.state||'').replace(/[<>&]/g,''))+'</b><br>Overlays are using: <b>'+(au==='phone'?'Aurasonic phone':au==='pc'?'PC audio':'simulated bars (no live audio)')+'</b>'}
  $('npTitle').textContent=t?t.title:'Nothing playing';$('npSub').textContent=t?`${t.artist||''} · ${t.playing?'playing':'paused'} · via ${t.app||t.source}`:'Start a song in AIMP, Spotify, your browser, or on your phone.';
  if(t&&t.art)$('npArt').src=t.art;else $('npArt').removeAttribute('src');if(CFG)renderSources()};ws.onclose=()=>setTimeout(connect,1500)}
 load().then(connect);

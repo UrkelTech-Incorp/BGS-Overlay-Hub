@@ -208,6 +208,9 @@ test('the engine renders nothing: no DOM writes, works through the hub adapter w
     for (let i = 0; i < 600; i++) { BGS.audio.fft = Array.from(fr('groove', i / 60)); e.update(DT); t += DT; }
     assert.equal(e.getSource(), 'phone-fft'); assert.equal(e.getState().state, 'groove');
     BGS.audio.fft = null; BGS.audio.bass = 0.8; BGS.audio.mid = 0.3; BGS.audio.treble = 0.2; e.update(DT); assert.equal(e.getSource(), 'phone-bands');
+    BGS.audio.src = 'pc'; e.update(DT); assert.equal(e.getSource(), 'pc-bands');
+    BGS.audio.fft = Array.from(fr('groove', 11)); e.update(DT); assert.equal(e.getSource(), 'pc-fft', 'PC audio frames are tagged pc-fft'); BGS.audio.src = 'phone';
+    BGS.audio.fft = null; e.update(DT);
     BGS.audio.live = false; e.update(DT); assert.equal(e.getSource(), 'simulated');
     const strict = createEngine({ source: 'hub', hub: BGS, allowSimulated: false }); strict.update(DT); assert.equal(strict.getSource(), 'silent');
     assert.deepEqual(touched, [], 'document was touched: ' + touched.join());

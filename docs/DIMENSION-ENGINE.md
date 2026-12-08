@@ -17,7 +17,7 @@ One shared, style-agnostic module that gives every overlay three extra "dimensio
   3. `D.commit()`: **the one shared pass**. A single loop over the pooled typed arrays computes velocities, writes the 4D history slot, decays kick impulses and computes the 6D colour. The 4D buffer writes and the 6D colour pass are the same loop.
 - **Storage:** struct-of-arrays `Float32Array`s sized once at `init` (`maxElements`, at most 2,048), a free list for pooling, and a shared history ring (120 slots at 60 Hz = 2 s) with one timestamp row for all elements. Nothing is allocated per frame.
 - **Audio adapters** (`init({source})`):
-  - `hub` (default in overlays): reads `window.BGS.audio`, which the hub fills from the Aurasonic phone app's `{type:'audio', level, bass, mid, treble, beat, fft[]}` messages. If `fft` is present it becomes 32 log-spaced bins (source `phone-fft`). If only the bands are present, a coarse 3-band spectrum is rebuilt from them (`phone-bands`). With no phone connected, the hub's simulated bars are used and marked `simulated` (turn that off with `allowSimulated:false` and the engine sees silence). Track, play state and position come from `BGS.track` and `BGS.progress()`. The artwork comes from the hub's `track` and `art` events.
+  - `hub` (default in overlays): reads `window.BGS.audio`, which the hub fills from `{type:'audio', level, bass, mid, treble, beat, fft[], src}` messages. Since v1.3.0 the hub picks the feed (see *PC audio source* below) and tags every frame with `src: 'phone' | 'pc'`; `window.BGS.audioSource` is `'phone'`, `'pc'` or `'simulated'`. If `fft` is present it becomes 32 log-spaced bins (source `phone-fft`, or `pc-fft` when `src` is `pc`). If only the bands are present, a coarse 3-band spectrum is rebuilt from them (`phone-bands` / `pc-bands`). With no phone connected, the hub's simulated bars are used and marked `simulated` (turn that off with `allowSimulated:false` and the engine sees silence). Track, play state and position come from `BGS.track` and `BGS.progress()`. The artwork comes from the hub's `track` and `art` events.
   - `webaudio`: microphone or loopback through `getUserMedia` (or a passed `stream`/`node`) and an `AnalyserNode` with fftSize 2048.
   - `manual`: `D.feed({spectrum, playing, positionMs, durationMs, trackKey})`. Used by the tests, the demo page and custom inputs.
 - **Idle:** when the input is paused or silent for 700 ms, the state becomes `idle`. Motion eases to 0.04, kicks stop, the spectrum decays to 0, ghost, echo and phase-light alphas are multiplied by motion, anticipation drops to 0 and the behaviour table's `idle` row applies. No music means no motion.
@@ -167,3 +167,28 @@ Behaviour table (from the brief):
 | breakdown | spokes retract to a calm, even crown |
 | outro | shorter, slower, partly sparse |
 | idle | near-still, dimmed, "NO MUSIC PLAYING" |
+
+## PC audio source (v1.3.0)
+
+The hub can feed `source:'hub'` from the PC's own sound output, so the engine reacts to real audio with no phone.
+
+**Pipeline** (`windows/pc-audio.ps1` + `windows/pc-audio.cs`, started by the hub like `smtc.ps1`; reference implementation `src/audio/pcdsp.js`):
+1. WASAPI **loopback** of the default render device through Core Audio COM interop (shared mode, no install, C# compiled by Windows PowerShell's `Add-Type`). Device changes are polled once a second and an invalidated device is reopened. Loopback delivers no packets while nothing plays, so the helper feeds silence on its own clock.
+2. Channels are averaged to mono. The last **2048 samples** are Hann-windowed and run through a radix-2 FFT, about 40 times per second. Magnitudes are normalised so a full-scale sine reads 1.0.
+3. **128 log-spaced bins, 30 Hz to 16 kHz** (clamped to 0.45 x sample rate). Bins narrower than an FFT bin are linearly interpolated, wider ones take the peak. Then dB, plus a **+3 dB/octave tilt** (reference 100 Hz) so highs are not dead.
+4. **AGC and gate:** the peak follows the loudest bin (50 ms attack, 4 dB/s release that speeds up by 0.5 dB/s per dB when the signal is more than 12 dB under the peak, floor -60 dB, so even a very quiet track fills the display). Output is the 48 dB below that peak mapped to 0..1. A window RMS under -75 dBFS counts as silence: all bins 0, the AGC holds, no beat.
+5. **Smoothing:** 20 ms attack, 110 ms release per bin. `fft[i]` = round(smoothed x 255).
+6. `bass` < 250 Hz, `mid` 250 Hz to 4 kHz, `treble` above (means of the smoothed bins, 0..1). `level` = mean of all bins x 1.5, clamped.
+7. **Beat:** mean unsmoothed bass (< 150 Hz) must exceed 0.25, 1.35 x the last 30 frames' average + 0.03, be rising, and be at least 0.26 s after the previous beat.
+
+The `fft` array has the same shape as the phone's (128 values 0..255, low to high), so `fftScale:'auto'` takes the log path (`L >= 48`) for it.
+
+**Which feed wins** (`src/audio/arbiter.js`, order from config `audioPriority`, default `['phone','pc']`): the first source in the order that is *fresh* (last frame under 1 s old). The PC feed must also have carried real sound within 3 s (frames flagged `silent` do not count), so a PC that only hears silence never blocks the simulated bars. Only the winning feed is relayed; the hub's state message carries `audio: { active: 'phone' | 'pc' | null }` and `sources.pcaudio` has the helper status. `active: null` means overlays simulate.
+
+**Tuning:** the constants are at the top of `src/audio/pcdsp.js` and the same names at the top of `PcDsp` in `pc-audio.cs`. After changing either, run `node tools/gen-pcdsp-golden.js` and `tools/verify-csharp-dsp.sh` (needs Mono), and keep the two files identical.
+
+**Troubleshooting:**
+- *Debug shows `simulated` while music plays*: the helper hears silence. Most often the output device is in **exclusive mode** (Sound settings → device → Properties → Advanced → untick "Allow applications to take exclusive control"; use shared/DirectSound output in AIMP and foobar2000), or the music plays on a different device than the Windows default.
+- *Debug shows `phone-fft` but you want PC*: the phone wins while it is connected. Disconnect it or set `audioPriority: ['pc','phone']`.
+- *Settings page says the helper failed*: run `powershell -NoProfile -ExecutionPolicy Bypass -File windows\pc-audio.ps1` and read the message (antivirus, no `powershell.exe`, unwritable `%TEMP%`).
+- Test without a PC: `node tools/feed-audio.js 7788 groove:30 pc-audio` streams synthetic frames as the `pc-audio` role.

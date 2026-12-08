@@ -166,8 +166,8 @@
       if (hub.progress) { const p = hub.progress(); input.positionMs = p.pos || 0; input.durationMs = p.dur || 0; }
       input.fresh = false;
       if (A.live) {
-        if (A.fft && A.fft.length) { sourceTag = 'phone-fft'; if (A.fft !== lastFftRef) { lastFftRef = A.fft; resample(A.fft); input.fresh = true; } }
-        else { sourceTag = 'phone-bands'; const key = A.bass + '|' + A.mid + '|' + A.treble; if (key !== lastBands) { lastBands = key; bandsToSpectrum(+A.bass || 0, +A.mid || 0, +A.treble || 0); input.fresh = true; } }
+        if (A.fft && A.fft.length) { sourceTag = A.src === 'pc' ? 'pc-fft' : 'phone-fft'; if (A.fft !== lastFftRef) { lastFftRef = A.fft; resample(A.fft); input.fresh = true; } }
+        else { sourceTag = A.src === 'pc' ? 'pc-bands' : 'phone-bands'; const key = A.bass + '|' + A.mid + '|' + A.treble; if (key !== lastBands) { lastBands = key; bandsToSpectrum(+A.bass || 0, +A.mid || 0, +A.treble || 0); input.fresh = true; } }
       } else if (cfg.allowSimulated && hub.bars) { sourceTag = 'simulated'; resample(hub.bars, 1); input.fresh = true; }
       else { sourceTag = 'silent'; raw.fill(0); input.fresh = true; }
     }

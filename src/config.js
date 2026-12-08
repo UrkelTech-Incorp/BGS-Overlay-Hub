@@ -7,11 +7,13 @@ const DEFAULTS = {
   host: '0.0.0.0',
   mode: 'auto',
   priority: ['phone', 'smtc', 'spotify', 'lastfm'],
+  audioPriority: ['phone', 'pc'], // which audio feed wins when both are fresh: phone (Aurasonic app) or pc (system audio)
   pauseHoldSec: 300,
   cleanTitles: false,
   sources: {
     smtc: { enabled: true, ignoreApps: [] },
     phone: { enabled: true },
+    pcaudio: { enabled: true },
     spotify: { enabled: false, clientId: '' },
     lastfm: { enabled: false, username: '', apiKey: '', pollSec: 5 },
   },

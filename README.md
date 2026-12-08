@@ -12,6 +12,8 @@ Your own "now playing" overlays for OBS, replacing the third-party music.omegade
 | 4 | **SoundCloud in your browser** | Chrome / Edge / Firefox report it to the Windows media session |
 | 5 | **Windows media session** | AIMP (with its Windows media plugin), Spotify desktop app, VLC, foobar2000, browsers … anything that shows in the Windows volume/media pop-up |
 
+The **spectrum and beat** the overlays dance to come from the Aurasonic phone when it is connected, otherwise from **your PC's own sound output** (new in v1.3.0, see *PC audio* below), otherwise from simulated bars.
+
 If more than one is playing, the one higher in your **Source order** wins (default: phone → Windows media → Spotify → Last.fm). You can change the order or pin one source on the settings page.
 
 ---
@@ -146,6 +148,21 @@ The settings page shows **Windows media: Running · AIMP (Playing)** when it wor
 
 If it will not connect, check the Windows Firewall prompt (allow Node.js on private networks) and that you typed the address of the Wi-Fi adapter, not a virtual one.
 
+## PC audio: real spectrum from your PC, new in v1.3.0
+
+The hub now listens to whatever your PC is playing (Spotify, AIMP, a browser, games) and feeds the overlays and the dimension engine a real 128-band spectrum, level, bass / mid / treble and beat. **No phone needed, nothing to install.**
+
+- It starts by itself with `start.bat`, right next to the Windows media reader. The first start takes a couple of seconds longer while Windows compiles the small helper.
+- It follows your **default output device** (speakers, headphones, HDMI, Bluetooth). If you plug in headphones or switch the default device, it reconnects within about a second. If the hub restarts, the helper restarts with it.
+- **Which feed wins:** the Aurasonic phone while it is sending (last frame under 1 second old), otherwise PC audio, otherwise the simulated bars. The PC feed only counts while it actually hears sound (within the last 3 seconds), so a silent or blocked device never freezes the overlays at zero while a song plays.
+- Check it on the settings page: **PC audio** shows the device it is listening to and which feed the overlays use. With `?debug` on the Pulse overlay, the source shows as `pc-fft`, `phone-fft` or `simulated`.
+- Nothing is recorded or saved. The audio is analysed in memory and only the 128 numbers per frame go to the hub on your own PC.
+- **Turn it off:** `start.bat --no-pc-audio`, or set `"sources": { "pcaudio": { "enabled": false } }` in `data/config.json`.
+- **Prefer PC audio over the phone:** add `"audioPriority": ["pc", "phone"]` to `data/config.json` (default is `["phone", "pc"]`).
+- Try it by hand, to see messages: `powershell -NoProfile -ExecutionPolicy Bypass -File windows\pc-audio.ps1` prints status lines and audio frames. Close it with Ctrl+C.
+
+If the overlays still look like simulated bars while music plays, see the PC audio rows in *Troubleshooting*.
+
 ## 5. Last.fm
 
 1. Make a free API key at https://www.last.fm/api/account/create (any name; callback URL can be blank).
@@ -197,6 +214,10 @@ The hub keeps one copy of the **current track's cover** and serves it to every o
 | Overlay replays intro on every scene switch | Turn OFF "Shutdown source when not visible". |
 | Nothing shows while music plays | Settings page → "Now playing" box. Check each source's status dot; the Windows media dot should say Running. For AIMP see section 3. |
 | Wrong source wins | Reorder **Source order** or pin one source. |
+| PC audio says "Starting PC audio helper" forever, or "failed" | Windows PowerShell must be allowed to run and compile a helper: check that `powershell.exe` starts, that antivirus is not blocking `windows\pc-audio.ps1` (allow the hub folder), and that `%TEMP%` is writable. Run the helper by hand (see PC audio) to read the exact error. |
+| PC audio is connected but the overlays still show simulated bars | The output device is probably in **exclusive mode**, so Windows gives loopback nothing: open Sound settings → your device → Properties → Advanced and untick **Allow applications to take exclusive control of this device** (also close ASIO / WASAPI-exclusive output in AIMP, foobar2000 and DAWs, and use the WASAPI shared / DirectSound output instead). Also check that the music really plays on the *default* device, and that the volume is not 0 in the Windows mixer (some drivers capture after the volume control). |
+| Bars are very small, very large, or stuck | The helper auto-adjusts its gain over a few seconds (faster after a big volume change). Wait about 3 seconds after changing tracks or output volume. |
+| Spectrum and beat come from the phone when you want the PC | The phone wins while connected. Disconnect it, or set `"audioPriority": ["pc", "phone"]` in `data/config.json`. |
 | Port 7788 in use | `start.bat --port 7790` (then use 7790 in URLs and the phone). |
 | Text too long | Long titles scroll automatically. |
 
@@ -204,17 +225,19 @@ The hub keeps one copy of the **current track's cover** and serves it to every o
 
 ```
 npm install        # only needed if you re-download the source (ws is bundled in the zip)
-npm test           # 58 tests: selection, normalization, WebSocket broadcast, Last.fm/Spotify parsing (mocked HTTP), Windows media parsing, mocap/model/three.js bundle, Depth-pack pages (registered, local-only assets)
+npm test           # 105 tests (incl. the PC audio DSP, source arbitration and helper protocol): selection, normalization, WebSocket broadcast, Last.fm/Spotify parsing (mocked HTTP), Windows media parsing, mocap/model/three.js bundle, Depth-pack pages (registered, local-only assets)
 npm run demo       # sample songs, no Windows needed
+tools/verify-csharp-dsp.sh                          # needs Mono (mcs): compiles windows/pc-audio.cs as C# 5 and checks its FFT/bins/AGC/beat output against src/audio/pcdsp.js
+node tools/feed-audio.js 7788 groove:30 [pc-audio]    # synthetic feeder: pretends to be the phone, or the PC audio source with the 3rd argument
 python3 tools/shoot.py && python3 tools/post_shots.py   # regenerate screenshots (needs Playwright + Chrome)
 python3 tools/shoot_1080p.py                          # regenerate previews/1080p/*.png (1920x1080, transparent) + previews/new-styles-contact-sheet.png
 python3 tools/make_sample_covers.py                   # re-draw the SAMPLE covers + BGS placeholder in public/samples/
 python3 tools/record_dance.py suit duo --secs 9          # render screenshots/dance-*.mp4 (virtual clock, 30 fps)
 python3 tools/mocap/bake.py /path/to/cmu-bvh             # re-bake public/mocap/clips.json from CMU BVH files
 ```
-Layout: `src/` hub (Node, only dependency `ws`), `windows/smtc.ps1` Windows media reader (Windows PowerShell 5.1), `public/overlays/*.html` the 28 overlays, `public/lib/hub.js` shared runtime (WebSocket, colour extraction, simulated/real audio, marquee, transitions). The Depth pack adds `public/lib/fx.js` (resolution / devicePixelRatio scaling, reduced motion, song history), `public/lib/depth3d.js` (three.js helpers: transparent renderer, additive blending that keeps OBS alpha, album-art textures, noise) and `public/lib/depth.css`. `public/lib/neon-dance.js` is the 3D dance engine: it retargets the mocap onto the rig (bone-direction retargeting, pelvis and chest frames, two-bone IK for joined hands), plays the dance with beat time-warp and crossfades, and renders the neon look (inverted-hull contour, fresnel rim, UnrealBloom, mirrored floor reflection). three.js r170 is bundled in `public/vendor/three` (MIT), so nothing loads from the internet.
+Layout: `src/` hub (Node, only dependency `ws`), `windows/smtc.ps1` Windows media reader (Windows PowerShell 5.1), `windows/pc-audio.ps1` + `windows/pc-audio.cs` PC audio spectrum (WASAPI loopback, compiled by Windows itself, no binaries), `src/audio/` (`pcdsp.js` reference DSP, `arbiter.js` feed selection), `public/overlays/*.html` the 28 overlays, `public/lib/hub.js` shared runtime (WebSocket, colour extraction, simulated/real audio, marquee, transitions). The Depth pack adds `public/lib/fx.js` (resolution / devicePixelRatio scaling, reduced motion, song history), `public/lib/depth3d.js` (three.js helpers: transparent renderer, additive blending that keeps OBS alpha, album-art textures, noise) and `public/lib/depth.css`. `public/lib/neon-dance.js` is the 3D dance engine: it retargets the mocap onto the rig (bone-direction retargeting, pelvis and chest frames, two-bone IK for joined hands), plays the dance with beat time-warp and crossfades, and renders the neon look (inverted-hull contour, fresnel rim, UnrealBloom, mirrored floor reflection). three.js r170 is bundled in `public/vendor/three` (MIT), so nothing loads from the internet.
 
-**Honesty note:** the 3D dancers and the 13 Depth-pack styles were rendered and checked here with a software GPU (SwiftShader) in headless Chrome, not on a real graphics card or inside OBS. They are built for 60 fps on a mid-range PC (3 dancers, a few hundred draw calls, bloom at ≤1.5× pixel ratio). If OBS stutters, add `dpr=1&bloom=0.5`. The Windows-media reader (`windows/smtc.ps1`) and the Windows batch scripts could only be tested here with a mock, not on a real Windows PC. The "Spotify" and "Last.fm" steps were tested against mocked servers only. Use the **Send a sample song** button first to confirm OBS is wired, then check each source's status dot on the settings page.
+**Honesty note:** the 3D dancers and the 13 Depth-pack styles were rendered and checked here with a software GPU (SwiftShader) in headless Chrome, not on a real graphics card or inside OBS. They are built for 60 fps on a mid-range PC (3 dancers, a few hundred draw calls, bloom at ≤1.5× pixel ratio). If OBS stutters, add `dpr=1&bloom=0.5`. The Windows-media reader (`windows/smtc.ps1`), the PC audio helper (`windows/pc-audio.ps1` / `.cs`) and the Windows batch scripts could only be tested here without a real Windows PC. For PC audio the DSP is verified (C# compiled and run under Mono against the JS reference) and the hub side is tested with a simulated helper, but the real WASAPI loopback capture needs a first run on your PC. The "Spotify" and "Last.fm" steps were tested against mocked servers only. Use the **Send a sample song** button first to confirm OBS is wired, then check each source's status dot on the settings page.
 
 Style credits: Paint Splash, Neon Waveform, Liquid Drip, Hex Tunnel, Warp Burst, Neon Suit and Electric Duo are inspired by the reference images Tee supplied (see `refs/`). Neon Suit is from pin.it/6VRgFpmWa (a video, saved as `refs/pin-6.mp4`: LED fedora / suit performer with orange backup dancers). Electric Duo is from pin.it/3wHv3CtnK (a video, saved as `refs/pin-7.mp4`: two neon cowboy-hat dancers holding hands). Depth pack: Fiber Vortex is inspired by pin.it/2b4tvfDaX (`refs/pin-4.jpg`, the light-string funnel) and Ember Smoke by pin.it/6mYZR87bO (`refs/pin-2.jpg`, the rainbow smoke off a match); Hologram Dancer and Shadow Dance take the real-dancer idea from the two dancer videos. The other ten are new designs in the same neon, video-like spirit. Fonts: Inter, Michroma, JetBrains Mono, Orbitron, Rajdhani (open fonts, bundled).
 

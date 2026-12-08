@@ -12,9 +12,11 @@ const { normalizeTrack } = require('./normalize');
 const { LastFmSource } = require('./sources/lastfm');
 const { SpotifySource } = require('./sources/spotify');
 const { SmtcSource } = require('./sources/smtc');
+const { PcAudioSource } = require('./sources/pcaudio');
+const { AudioArbiter } = require('./audio/arbiter');
 const { sampleTrack } = require('./sources/mock');
 
-const VERSION = '1.2.0';
+const VERSION = '1.3.0';
 const PUBLIC = path.join(__dirname, '..', 'public');
 const OVERLAYS = ['card', 'chrome', 'vinyl', 'spectrum', 'glitch', 'minimal', 'pulse', 'ticker', 'splash', 'waveform', 'drip', 'hex', 'warp', 'suit', 'duo',
   // Depth pack: 13 3D styles (public/lib/fx.js + depth3d.js)
@@ -51,12 +53,14 @@ function createHub(opts = {}) {
   const art = new ArtStore({ fetchFn });
   const artLookup = new ArtLookup({ fetchFn, itunes: opts.artLookup !== false, oembed: opts.artLookup !== false });
   const selector = new Selector();
-  const statuses = { smtc: { state: 'off' }, phone: { state: 'waiting', message: 'No phone connected' }, spotify: { state: 'off' }, lastfm: { state: 'off' } };
+  const statuses = { smtc: { state: 'off' }, phone: { state: 'waiting', message: 'No phone connected' }, spotify: { state: 'off' }, lastfm: { state: 'off' }, pcaudio: { state: 'off' } };
   const getCfg = () => cfg.get();
   const log = opts.log || ((...a) => console.log(...a));
 
   let current = null;          // last broadcast state
-  let audio = null;            // latest phone audio frame (relayed as-is)
+  let audio = null;            // latest relayed audio frame (phone or PC), tagged with src
+  const arbiter = new AudioArbiter({ order: cfg.get().audioPriority, now: opts.now });
+  let lastActiveAudio = null;
   let testTimer = null;
   const server = http.createServer();
   const wss = new WebSocketServer({ server, path: '/ws' });
@@ -71,6 +75,23 @@ function createHub(opts = {}) {
     lastfm: new LastFmSource({ getCfg, onTrack: setTrack('lastfm'), onStatus: setStatus('lastfm'), fetchFn, base: opts.lastfmBase }),
     spotify: new SpotifySource({ getCfg, onTrack: setTrack('spotify'), onStatus: setStatus('spotify'), fetchFn, tokenFile: opts.spotifyTokenFile || path.join(__dirname, '..', 'data', 'spotify-token.json'), redirectUri: '' }),
   };
+  // PC system audio (WASAPI loopback helper). Off with opts.pcAudio === false (--no-pc-audio) or sources.pcaudio.enabled=false.
+  sources.pcaudio = new PcAudioSource({
+    onFrame: (m) => ingestAudio('pc', m), onStatus: setStatus('pcaudio'), platform: opts.platform, spawnFn: opts.pcAudioSpawnFn,
+    scriptPath: opts.pcAudioScript, enabled: opts.pcAudio !== false && cfg.get().sources.pcaudio.enabled !== false,
+  });
+
+  /** One audio frame from a source ('phone' | 'pc'); relayed to overlays only if that source currently wins. */
+  function ingestAudio(source, msg) {
+    const frame = { type: 'audio', level: +msg.level || 0, bass: +msg.bass || 0, mid: +msg.mid || 0, treble: +msg.treble || 0, beat: !!msg.beat, fft: Array.isArray(msg.fft) ? msg.fft : null, src: source, at: Date.now() };
+    arbiter.setOrder(cfg.get().audioPriority);
+    if (!arbiter.ingest(source, { silent: !!msg.silent })) return;
+    audio = frame;
+    broadcast(frame, (c) => c.role === 'overlay');
+    if (lastActiveAudio !== source) { lastActiveAudio = source; scheduleRecalc(); }
+  }
+  const watchAudio = () => { const a = arbiter.active(); if (a !== lastActiveAudio) { lastActiveAudio = a; scheduleRecalc(); } };
+
   Object.defineProperty(sources.spotify, 'redirectUri', { get: redirectUri });
 
   // ---- state building / broadcasting ------------------------------------
@@ -96,6 +117,7 @@ function createHub(opts = {}) {
     return {
       type: 'state', v: VERSION, at: Date.now(),
       track, activeSource: sel ? sel.name : null,
+      audio: { active: arbiter.active(), order: arbiter.order.slice() },
       overlay: c.overlay,
       // for the settings page
       sources: Object.fromEntries(Object.entries(statuses).map(([k, v]) => [k, { ...v, enabled: c.sources[k] ? c.sources[k].enabled !== false : true, hasTrack: selector.states.has(k) }])),
@@ -149,7 +171,7 @@ function createHub(opts = {}) {
   // fields that, when unchanged, mean no re-broadcast (position drift is handled by heartbeat)
   function strip(s) {
     const t = s.track && { ...s.track, positionMs: Math.floor((s.track.positionMs || 0) / 4000) };
-    return { t, a: s.activeSource, o: s.overlay, so: s.sources };
+    return { t, a: s.activeSource, o: s.overlay, so: s.sources, au: s.audio && s.audio.active };
   }
   function broadcast(obj, filter) {
     const raw = JSON.stringify(obj);
@@ -167,13 +189,17 @@ function createHub(opts = {}) {
       if (!msg || typeof msg.type !== 'string') return;
       if (msg.type === 'hello') {
         const r = msg.role || msg.client;
-        ws.role = (r === 'phone' || r === 'android') ? 'phone' : (r === 'tester' ? 'tester' : 'overlay');
+        ws.role = (r === 'phone' || r === 'android') ? 'phone' : (r === 'tester' ? 'tester' : (r === 'pc-audio' ? 'pc-audio' : 'overlay'));
         ws.send(JSON.stringify({ type: 'hello', role: 'server', client: 'hub', version: VERSION, brand: 'BGS Overlay Hub' }));
         if (ws.role === 'phone') { statuses.phone = { state: 'ok', message: `Phone connected (${ws.name || ws.ip})` }; scheduleRecalc(); }
         updatePhoneStatus();
         return;
       }
       if (msg.type === 'ping') { ws.send(JSON.stringify({ type: 'pong', at: Date.now() })); return; }
+      if (ws.role === 'pc-audio') {      // external PC-audio feeders (the bundled helper uses stdout instead)
+        if (msg.type === 'audio' && cfg.get().sources.pcaudio.enabled !== false) ingestAudio('pc', msg);
+        return;
+      }
       if (ws.role !== 'phone' && ws.role !== 'tester') return;
       if (msg.type === 'nowPlaying') {
         const t = normalizeTrack({
@@ -185,11 +211,13 @@ function createHub(opts = {}) {
         if (cfg.get().sources.phone.enabled !== false) { selector.set('phone', t); scheduleRecalc(); }
       } else if (msg.type === 'audio') {
         if (cfg.get().sources.phone.enabled === false) return;
-        audio = { type: 'audio', level: +msg.level || 0, bass: +msg.bass || 0, mid: +msg.mid || 0, treble: +msg.treble || 0, beat: !!msg.beat, fft: Array.isArray(msg.fft) ? msg.fft : null, at: Date.now() };
-        broadcast(audio, (c) => c.role === 'overlay');
+        ingestAudio('phone', msg);
       }
     });
-    ws.on('close', () => { if (ws.role === 'phone') { updatePhoneStatus(); if (![...wss.clients].some((c) => c.role === 'phone' && c.readyState === WebSocket.OPEN)) { selector.clear('phone'); scheduleRecalc(); } } });
+    ws.on('close', () => {
+      if ((ws.role === 'phone' || ws.role === 'tester') && ![...wss.clients].some((c) => c !== ws && (c.role === 'phone' || c.role === 'tester') && c.readyState === WebSocket.OPEN)) arbiter.drop('phone');
+      if (ws.role === 'pc-audio' && ![...wss.clients].some((c) => c !== ws && c.role === 'pc-audio' && c.readyState === WebSocket.OPEN)) arbiter.drop('pc');
+      if (ws.role === 'phone') { updatePhoneStatus(); if (![...wss.clients].some((c) => c.role === 'phone' && c.readyState === WebSocket.OPEN)) { selector.clear('phone'); scheduleRecalc(); } } });
     ws.on('error', () => {});
   });
   function updatePhoneStatus() {
@@ -282,7 +310,7 @@ function createHub(opts = {}) {
     } catch (e) { log('[http] error', e); if (!res.headersSent) json(res, 500, { error: e.message }); }
   });
 
-  let hb;
+  let hb, aw;
   return {
     cfg, selector, art, sources, statuses, server, wss,
     start() {
@@ -291,14 +319,14 @@ function createHub(opts = {}) {
         server.listen(cfg.get().port, cfg.get().host, () => {
           server.off('error', reject);
           Object.values(sources).forEach((s) => s.start());
-          hb = setInterval(heartbeat, 5000);
+          hb = setInterval(heartbeat, 5000); aw = setInterval(watchAudio, 500);
           recalc(true);
           resolve(port0());
         });
       });
     },
     async stop() {
-      clearInterval(hb); clearTimeout(testTimer); clearTimeout(recalcTimer);
+      clearInterval(hb); clearInterval(aw); clearTimeout(testTimer); clearTimeout(recalcTimer);
       Object.values(sources).forEach((s) => s.stop && s.stop());
       wss.clients.forEach((c) => c.terminate());
       await new Promise((r) => wss.close(r));

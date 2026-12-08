@@ -12,7 +12,7 @@
 (function () {
   'use strict';
   const P = new URLSearchParams(location.search);
-  const BGS = (window.BGS = { params: {}, audio: { level: 0, bass: 0, mid: 0, treble: 0, beat: 0, live: false }, track: null, defaults: {} });
+  const BGS = (window.BGS = { params: {}, audio: { level: 0, bass: 0, mid: 0, treble: 0, beat: 0, live: false, src: null }, track: null, defaults: {} });
   const listeners = {};
   BGS.on = (ev, fn) => ((listeners[ev] = listeners[ev] || []).push(fn), BGS);
   const emit = (ev, ...a) => (listeners[ev] || []).forEach((f) => { try { f(...a); } catch (e) { console.error(e); } });
@@ -144,6 +144,7 @@
   function onAudio(m) {
     lastAudioAt = performance.now();
     A.level = m.level; A.bass = m.bass; A.mid = m.mid; A.treble = m.treble; A.fft = m.fft;
+    A.src = m.src || 'phone';   // which feed this frame came from: 'phone' | 'pc' (hub v1.3.0+)
     if (m.beat) {
       beatEnv = 1;
       const now = performance.now(); liveBeats.push(now); if (liveBeats.length > 12) liveBeats.shift();
@@ -155,6 +156,7 @@
     const t = BGS.track, playing = t && t.playing;
     const live = now - lastAudioAt < 700;
     A.live = live;
+    BGS.audioSource = live ? (A.src || 'phone') : 'simulated';   // 'phone' | 'pc' | 'simulated'
     const n = BGS.bars.length;
     const speed = Number(BGS.p('speed', 1)) || 1;
     beatEnv = Math.max(0, beatEnv - dt / 260);
