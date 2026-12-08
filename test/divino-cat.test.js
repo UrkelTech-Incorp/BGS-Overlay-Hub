@@ -14,7 +14,7 @@ const FIRST38 = ['card', 'chrome', 'vinyl', 'spectrum', 'glitch', 'minimal', 'pu
 test('Divino Cat is gallery 39, after the first 38 (unchanged), and listed in settings / README / gallery tools', () => {
   assert.deepEqual(OVERLAYS.slice(0, 38), FIRST38);
   assert.equal(OVERLAYS[38], 'divinocat'); assert.equal(OVERLAYS.length, 39);
-  assert.equal(VERSION, '1.6.0'); assert.equal(JSON.parse(read('package.json')).version, '1.6.0');
+  assert.equal(VERSION, JSON.parse(read('package.json')).version); assert.ok(/^1\.6\.\d+$/.test(VERSION));
   assert.match(read('public/settings.html'), /\['divinocat','Divino Cat',/);
   assert.match(read('README.md'), /\| 39 \| Divino Cat \|[^\n]*`\/overlay\/divinocat`/);
   assert.match(read('tools/post_shots.py'), /\('divinocat','Divino Cat'\)/);
@@ -91,4 +91,14 @@ test('DivinoCat: tempo sets the speed, louder = more dancing, bass = bigger boun
   assert.ok(b.bounce > a.bounce, `bass deepens the squat bounce (${b.bounce.toFixed(2)} vs ${a.bounce.toFixed(2)})`);
   const k = DC.dancer(); run(DC, k, AUD(LOUD), 200); k.kick(1); let top = 0; for (let i = 0; i < 30; i++) { k.update(16, AUD(LOUD), 1); top = Math.max(top, k.hop); }
   assert.ok(top > 1, 'kick = little hop: ' + top);
+});
+
+test('v1.6.1: the cat is a plush 3D render (three.js, shell fur, local vendor build) with a 2D fallback, and no halo around it', () => {
+  const html = read('public/overlays/divinocat.html'), m = read('public/lib/divino-cat3d.js'), lib = read('public/lib/divino-cat.js');
+  assert.match(html, /"three":"\/vendor\/three\/three\.module\.min\.js"/, 'local three.js'); assert.match(html, /import \{ createCat3D \} from '\/lib\/divino-cat3d\.js'/);
+  assert.match(html, /DC\.composite\(bx, C3\.render\(cat\.pose/, '3D cat composited with the floor + reflection'); assert.match(html, /else DC\.paint\(bx, cat\.pose/, '2D fallback');
+  assert.match(m, /export function createCat3D\(/); assert.match(m, /uLayer/, 'shell fur'); assert.match(m, /alpha: true, premultipliedAlpha: true/, 'transparent WebGL canvas');
+  for (const part of ['ear', 'lens', 'nose', 'links', 'shoe', 'cuffA', 'cuffL', 'paw', 'belly', 'pelvis']) assert.ok(m.includes(part), 'part ' + part);
+  assert.doesNotMatch(lib + html, /halo/, 'no blurred halo copy around the cat');
+  assert.doesNotMatch(m, /https?:\/\//, 'no remote assets');
 });

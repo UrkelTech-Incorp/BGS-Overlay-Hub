@@ -55,7 +55,7 @@
     api.setSong = () => { t = 0; };
     api.kick = (s = 1) => { kickAt = 1; if (drive < 0.15) return; accent = 1; if (hop <= 0.01) hopV = Math.min(70, 46 * Math.min(1.2, s) * drive); };
     api.update = function (dt, a, speed = 1) {
-      const sec = Math.min(0.06, dt / 1000) * speed;
+      const sec = Math.min(0.25, dt / 1000) * speed; // a slow frame keeps the tempo (springs are sub-stepped)
       const live = a.playing ? a.motion : 0;
       const target = clamp(live * (0.05 + 1.5 * a.level + 0.5 * a.bass), 0, 1);
       drive += (target - drive) * Math.min(1, sec * (target > drive ? 3.5 : 1.4));
@@ -327,7 +327,7 @@
   const cvs = {};
   const scratch = (k, w, h) => { let c = cvs[k]; if (!c) { c = cvs[k] = document.createElement('canvas'); c.ctx = c.getContext('2d'); } if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } return c; };
   const BOX = { l: 52, r: 52, t: 112, b: 4 }; // unit box around the cat (x from centre, y above / below the floor)
-  /** paint the cat at floor point (x, y) px, s px per unit. o: { dpr, lite, rim (0..1), reflect (alpha), floor (alpha), line (0..1 glow), halo, seed } */
+  /** paint the cat at floor point (x, y) px, s px per unit. o: { dpr, lite, rim (0..1), reflect (alpha), floor (alpha), line (0..1 glow), seed } */
   DC.paint = function (ctx, P, x, y, s, o = {}) {
     const dpr = o.dpr || 1, W = Math.ceil((BOX.l + BOX.r) * s * dpr), H = Math.ceil((BOX.t + BOX.b) * s * dpr), k = s * dpr;
     const A = scratch('cat', W, H), a = A.ctx;
@@ -342,6 +342,14 @@
       b.globalCompositeOperation = 'source-in'; b.fillStyle = 'rgb(196,224,255)'; b.fillRect(0, 0, W, H);
       a.globalCompositeOperation = 'source-atop'; a.filter = `blur(${(0.5 * k).toFixed(1)}px)`; a.globalAlpha = 0.85 * (o.rim ?? 1); a.drawImage(B, 0, 0); a.filter = 'none'; a.globalAlpha = 1; a.globalCompositeOperation = 'source-over';
     }
+    DC.composite(ctx, A, x, y, s, o);
+  };
+  /** the cat canvas size (device px) for scale s: the 2D painter and the 3D renderer share it */
+  DC.box = (s, dpr = 1) => ({ W: Math.ceil((BOX.l + BOX.r) * s * dpr), H: Math.ceil((BOX.t + BOX.b) * s * dpr), BOX });
+  /** composite a rendered cat canvas A (device px, DC.box layout, transparent) at floor point (x, y): floor patch, horizon line,
+      faded mirror reflection, then the cat itself. No blurred glow copy around the cat, so the edge stays clean on transparency. */
+  DC.composite = function (ctx, A, x, y, s, o = {}) {
+    const dpr = o.dpr || 1, W = A.width, H = A.height, k = s * dpr;
     const x0 = x - BOX.l * s, y0 = y - BOX.t * s, w = W / dpr, h = H / dpr, fl = o.floor ?? 1;
     ctx.save();
     if (fl > 0) { // small glossy floor patch, fading out (the rest of the scene stays transparent)
@@ -362,7 +370,6 @@
       r.globalCompositeOperation = 'destination-in'; r.fillStyle = g; r.fillRect(0, 0, W, F); r.globalCompositeOperation = 'source-over';
       ctx.globalAlpha = o.reflect ?? 0.4; if (!o.lite) ctx.filter = `blur(${(0.25 * s).toFixed(1)}px)`; ctx.drawImage(Rf, 0, 0, W, F, x0, y, w, F / dpr); ctx.filter = 'none'; ctx.globalAlpha = 1;
     }
-    if (!o.lite && (o.halo ?? 0.2) > 0) { ctx.globalAlpha = o.halo ?? 0.2; ctx.filter = `blur(${(1.8 * s).toFixed(1)}px)`; ctx.drawImage(A, 0, 0, W, H, x0, y0, w, h); ctx.filter = 'none'; ctx.globalAlpha = 1; }
     ctx.drawImage(A, 0, 0, W, H, x0, y0, w, h);
     ctx.restore();
   };

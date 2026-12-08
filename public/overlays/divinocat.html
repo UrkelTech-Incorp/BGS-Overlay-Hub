@@ -21,7 +21,13 @@
   <div class="tmw" id="tmw"><div class="tm"><span id="cur"></span><div class="bar"><i id="sc"></i></div><span id="dur"></span></div></div></div>
  <div class="te-idle" id="idle">NO MUSIC PLAYING</div>
 </div></div>
-<script src="/lib/hub.js"></script><script src="/lib/bgs-dimension-engine.js"></script><script src="/lib/time-echo.js"></script><script src="/lib/echo-dance.js"></script><script src="/lib/divino-cat.js"></script><script>
+<script type="importmap">{"imports":{"three":"/vendor/three/three.module.min.js"}}</script>
+<script src="/lib/hub.js"></script><script src="/lib/bgs-dimension-engine.js"></script><script src="/lib/time-echo.js"></script><script src="/lib/echo-dance.js"></script><script src="/lib/divino-cat.js"></script>
+<script type="module">
+// the plush 3D cat (three.js); until it is ready, or if WebGL is missing, the 2D painter draws the cat
+import * as THREE from 'three'; import { createCat3D } from '/lib/divino-cat3d.js';
+try { window.__cat3d = createCat3D(THREE, window.DivinoCat); } catch (e) { console.warn('Divino Cat 3D unavailable, using 2D', e); }
+</script><script>
 /* 39. DIVINO CAT — dimension engine (4D / 5D / 6D), ?d4=0 ?d5=0 ?d6=0, ?layout=portrait|landscape, ?floor=0 (no floor patch / reflection)
    DANCE          DivinoCat.dancer: the clip's routine (17 key poses in order) on the hub tempo; loudness = how much, silence /
                   pause / idle = eases to the relaxed standing pose, bass = squat bounce, kicks = hop + squash, mids = hip sway,
@@ -72,8 +78,11 @@ TE.frame((dt) => {
   const R = DC.rig(cat.pose); D.set(hC, L.cx + R.hc[0] * L.s, L.fy - R.hc[1] * L.s, cat.drive * 100); D.commit();
   const ph = D.phase(hC), gh = D.ghosts(hC);
   bx.setTransform(dpr, 0, 0, dpr, 0, 0); bx.clearRect(0, 0, W, H);
-  DC.paint(bx, cat.pose, L.cx, L.fy, L.s, { dpr, lite, rim: Math.min(1, (B.rim ?? 1) * (0.75 + 0.25 * ph.a)), floor: FLOOR ? 1 : 0, reflect: FLOOR ? (gh.length ? 0.5 : 0.44) : 0,
-    line: (B.line ?? 0.5) * (0.5 + 0.5 * pulse), halo: 0.14 + 0.08 * pulse, fade: L.fade, seed: 39 });
+  const po = { dpr, lite, rim: Math.min(1, (B.rim ?? 1) * (0.75 + 0.25 * ph.a)), floor: FLOOR ? 1 : 0, reflect: FLOOR ? (gh.length ? 0.5 : 0.44) : 0,
+    line: (B.line ?? 0.5) * (0.5 + 0.5 * pulse), fade: L.fade, seed: 39 };
+  const C3 = window.__cat3d;
+  if (C3) { C3.renderer.toneMappingExposure = 0.92 + 0.12 * po.rim; DC.composite(bx, C3.render(cat.pose, L.s, dpr, lite), L.cx, L.fy, L.s, po); }
+  else DC.paint(bx, cat.pose, L.cx, L.fy, L.s, po);
   // ---- NOW PLAYING panel ----
   fx.setTransform(dpr, 0, 0, dpr, 0, 0); fx.clearRect(0, 0, W, H);
   // the panel glass fades out with the song info when nothing is playing (only the idle label stays)
