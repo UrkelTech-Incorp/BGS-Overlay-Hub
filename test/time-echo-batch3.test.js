@@ -121,16 +121,52 @@ test('Time Echo II pages and libs are served', async () => {
   } finally { await hub.stop(); }
 });
 
-test('v1.5.1: dancer echoes stay few and distinct (36: 3 copies, 37: 2, 38: 2), 36 / 37 draw a merged body with a limited turn', () => {
+test('v1.5.1: dancer echoes stay few and distinct (36: 3 copies, 37: 2, 38: 2), 36 / 37 draw a full human body with a limited turn', () => {
   const copies = (d) => { const m = read(`public/overlays/${d}.html`).match(/copies = (\[\[.*?\]\]),/); assert.ok(m, d + ' copies list'); return JSON.parse(m[1]); };
   const ranges = { echoholo: 3, echoline: 2 };
   for (const [d, n] of Object.entries(ranges)) {
     const c = copies(d); assert.equal(c.length, n, d + ' copy count');
     for (let i = 1; i < c.length; i++) { assert.ok(c[i][0] - c[i - 1][0] >= 120, d + ' copies spaced in time'); assert.ok(c[i][1] - c[i - 1][1] >= 30, d + ' copies spaced in position'); assert.ok(c[i][2] < c[i - 1][2], d + ' older copies fade'); }
-    const html = read(`public/overlays/${d}.html`); assert.match(html, /ED\.body\(/, d + ' merged body'); assert.match(html, /yawMax: 0\.\d+/, d + ' limited turn');
+    const html = read(`public/overlays/${d}.html`); assert.match(html, /ED\.human\(/, d + ' human body'); assert.match(html, /yawMax: 0\.\d+/, d + ' limited turn');
   }
   const l = read('public/overlays/echolight.html'); assert.match(l, /\[\[170, 34, 0\.34\], \[360, 68, 0\.15\]\]/, '38 two distinct echoes');
   const ED = loadDance(); const d = ED.dancer({ clips: ['groove'], yaw: 0.4, yawMax: 0.3 }); d.setSong('z');
   let now = 0, worst = 0; for (let i = 0; i < 600; i++) { now += 16; if (i % 10 === 0) d.kick(1.4); d.update(16, AUD({ bass: 0.9, mid: 0.6, treble: 0.4, level: 0.7, pulse: 0.9, motion: 1 }), 1, now); worst = Math.max(worst, Math.abs(d.yaw - 0.4)); }
   assert.ok(worst < 0.3 + 0.2 + 0.01, 'yaw stays near its base angle: ' + worst);
+});
+
+// v1.5.2: 36 / 37 / 38 draw real-looking humans (head + face + hair, neck, torso shape, tapered limbs, hands, shoes), not stick figures
+class FakePath { constructor() { this.ops = 0; this.pts = []; } moveTo(x, y) { this.ops++; this.pts.push([x, y]); } lineTo(x, y) { this.ops++; this.pts.push([x, y]); }
+  bezierCurveTo(a, b, c, d, x, y) { this.ops++; this.pts.push([x, y]); } quadraticCurveTo(a, b, x, y) { this.ops++; this.pts.push([x, y]); }
+  arc(x, y) { this.ops++; this.pts.push([x, y]); } ellipse(x, y) { this.ops++; this.pts.push([x, y]); } closePath() {} rect() { this.ops++; } addPath(p) { this.ops += p.ops || 1; } }
+test('v1.5.2: EchoDance.human builds a full human body from the dancing pose (36 / 37 / 38 use it)', () => {
+  global.Path2D = FakePath;
+  try {
+    const ED = loadDance();
+    const d = ED.dancer({ clips: ['groove', 'twist'], yaw: 0.5 }); d.setSong('human');
+    for (const [name, a] of [['silent', AUD({ playing: false })], ['dancing', AUD({ bass: 0.8, mid: 0.6, treble: 0.4, level: 0.7, pulse: 0.8, motion: 1 })]]) {
+      let now = 0; for (let i = 0; i < 120; i++) { now += 16; d.update(16, a, 1, now); }
+      const p = d.pose2d(400, 600, 0.25, new Float32Array(52));
+      assert.ok(typeof p.facing === 'number' && Math.abs(p.facing) <= 1.01, name + ' facing');
+      for (const look of [{ build: 'male', clothes: 'jacket', hair: 'short' }, { build: 'female', hair: 'pony' }, { build: 'female', hair: 'long', swing: [8, -3] }]) {
+        const H = ED.human(p, 0.25, look);
+        const parts = H.g[0].length + H.g[1].length + H.g[2].length;
+        assert.ok(parts >= 13, name + ' body parts (torso, neck, head, hair, arms, hands, legs, shoes): ' + parts);
+        assert.ok(H.g[1].length >= 4, name + ' torso / neck / head / hair group');
+        assert.ok(H.head.r > 15 && H.head.r < 60, name + ' head size ' + H.head.r);
+        assert.ok(H.d.some((q) => q.ops > 10), name + ' face / clothing / anatomy detail lines');
+        assert.ok(H.hair.length >= (look.hair === 'short' ? 1 : 2), name + ' hair');
+        for (let j = 0; j < 26; j++) assert.ok(p[j * 2] >= H.bb[0] && p[j * 2] <= H.bb[2] && p[j * 2 + 1] >= H.bb[1] && p[j * 2 + 1] <= H.bb[3], name + ' bounds cover joint ' + j);
+        const torso = H.g[1].find((q) => q.pts.length > 10); assert.ok(torso, 'torso outline');
+        const xs = torso.pts.map((q) => q[0]), w = Math.max(...xs) - Math.min(...xs);
+        assert.ok(w > 20, name + ' torso has real width, not a line: ' + w.toFixed(1));
+      }
+    }
+  } finally { delete global.Path2D; }
+  const looks = { echoholo: /hair: 'pony'/, echoline: /clothes: 'jacket'/, echolight: /hair: 'long'/ };
+  for (const [d, re] of Object.entries(looks)) {
+    const html = read(`public/overlays/${d}.html`);
+    assert.match(html, /ED\.human\(/, d + ' human body'); assert.match(html, /ED\.paintHuman\(/, d + ' human painter'); assert.match(html, re, d + ' look');
+    assert.match(html, /ED\.swing\(/, d + ' hair swing'); assert.doesNotMatch(html, /ED\.path\(/, d + ' no stick-figure skeleton lines');
+  }
 });

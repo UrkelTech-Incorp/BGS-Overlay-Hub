@@ -68,15 +68,18 @@ let burst = [0, 0], seed = 1, seedAt = 0;
 D.onKick((s) => { dancers.forEach((d) => d.kick(s)); burst = [s, s]; });
 BGS.bindArt($('tile'));
 const P2 = [new Float32Array(52), new Float32Array(52)];
-function figurePath(p, s, rnd, disp) {
-  const path = new Path2D(), cx = { moveTo: (x, y) => path.moveTo(x, y), lineTo: (x, y) => path.lineTo(x, y) };
-  for (const ch of ED.CHAINS) for (let i = 1; i < ch.length; i++) { const a = ch[i - 1], b = ch[i]; ED.bolt(cx, p[a * 2], p[a * 2 + 1], p[b * 2], p[b * 2 + 1], disp, rnd, 3); }
-  const h = ED.head(p); for (let i = 0; i <= 10; i++) { const t = i / 10 * TAU, r = h.r * (0.9 + rnd() * 0.25); i ? path.lineTo(h.x + Math.cos(t) * r, h.y + Math.sin(t) * r) : path.moveTo(h.x + r, h.y); }
+/** two lightning humans: a real body shape (head, hair, shoulders, chest, waist, hips, tapered limbs, hands, shoes) whose outline
+    is a crackling bolt; dark body fill keeps far limbs behind the torso; hair and clothing seams are drawn in light */
+const LOOKS = [{ build: 'male', hair: 'short' }, { build: 'female', hair: 'long' }];
+function boltOutline(cx, Hm, gi, rnd, disp) {
+  const path = new Path2D(), pc = { moveTo: (x, y) => path.moveTo(x, y), lineTo: (x, y) => path.lineTo(x, y) };
+  for (const line of Hm.sides[gi]) { path.moveTo(line[0][0], line[0][1]); for (let i = 1; i < line.length; i++) ED.bolt(pc, line[i - 1][0], line[i - 1][1], line[i][0], line[i][1], disp * 5, rnd, 2); }
+  if (gi === 1) { const h = Hm.head; for (let i = 0; i <= 14; i++) { const t = i / 14 * TAU, r = h.r * (1.02 + (rnd() - 0.5) * 0.12 * disp * 4); i ? path.lineTo(h.x + Math.cos(t) * r, h.y + Math.sin(t) * r) : path.moveTo(h.x + r, h.y); } }
   return path;
 }
 function strokeBolt(cx, path, a, hot) {
   cx.strokeStyle = rgba(AMBER, 0.16 * a); cx.lineWidth = 9; cx.stroke(path);
-  cx.strokeStyle = rgba(TE.mix(GOLD, WHITE, hot * 0.5), 0.85 * a); cx.lineWidth = 2.6; cx.stroke(path);
+  cx.strokeStyle = rgba(TE.mix(GOLD, WHITE, hot * 0.5), 0.85 * a); cx.lineWidth = 2.4; cx.stroke(path);
   cx.strokeStyle = rgba(WHITE, 0.95 * a); cx.lineWidth = 1; cx.stroke(path);
 }
 TE.frame((dt) => {
@@ -94,20 +97,21 @@ TE.frame((dt) => {
     const gh = D.ghosts(hD[k]), ng = gh.length / 4;
     const dr = Math.min(1, d.drive * 1.8);   // only TWO distinct echoes (poses 170 / 360 ms ago), pushed back and faded fast
     [[170, 34, 0.34], [360, 68, 0.15]].forEach(([ms, off, al], j) => { const a0 = ng > j + 1 ? al * B.echo * dr : 0; if (a0 < 0.02) return; const q = d.ghostAt(ms, F.cx - (k ? -1 : 1) * off * dr, F.fy, s); if (!q) return;
-      bx.beginPath(); ED.path(bx, q); bx.strokeStyle = rgba(AMBER, a0 * 0.35); bx.lineWidth = 6; bx.stroke(); bx.strokeStyle = rgba(GOLD, a0); bx.lineWidth = 1.8; bx.stroke(); });
+      ED.paintHuman(bx, ED.human(q, s, LOOKS[k]), { glow: [rgba(AMBER, 0.35), 6], edge: [[rgba(GOLD, 1), 1.8]], ink: rgba(TE.mix([16, 25, 35], GOLD, 0.06), 1), alpha: a0 * 1.6 }); });
     const rnd = ED.rng(seed * 7 + k * 101), disp = (0.18 + 0.4 * a.treble) * B.crackle * (0.3 + 0.7 * mo) + 0.06;
-    const path = figurePath(p, s, rnd, disp), hot = Math.min(1, ph.a + pulse * 0.5);
+    const hot = Math.min(1, ph.a + pulse * 0.5), sw = ED.swing(d, p, F.cx, F.fy, s), Hm = ED.human(p, s, { ...LOOKS[k], swing: sw }), ba = Math.min(1, (0.7 + 0.3 * mo) * B.glow);
     bx.globalAlpha = 0.25 + 0.25 * pulse; bx.drawImage(TE.soft(AMBER), p[0] - 170, p[1] - 220, 340, 380); bx.globalAlpha = 1;
-    strokeBolt(bx, path, Math.min(1, (0.7 + 0.3 * mo) * B.glow), hot);
+    ED.paintHuman(bx, Hm, { glow: [rgba(AMBER, 0.22 * ba), 10], post: (c, Hh, gi) => { strokeBolt(c, boltOutline(c, Hh, gi, rnd, disp), ba, hot); if (gi === 1) for (const hp of Hh.hair) { c.strokeStyle = rgba(AMBER, 0.3 * ba); c.lineWidth = 6; c.stroke(hp); c.strokeStyle = rgba(TE.mix(GOLD, WHITE, 0.5), 0.9 * ba); c.lineWidth = 1.4; c.stroke(hp); } }, ink: rgba(TE.mix([16, 25, 35], GOLD, 0.1 + 0.08 * pulse), 0.85),
+      detail: [rgba(TE.mix(GOLD, WHITE, 0.4), 0.75 * ba), 1.2] });
     // side branches off the limbs: treble + kick bursts
     burst[k] = Math.max(0, burst[k] - dt / 400);
-    const nb = Math.round(((1 + a.treble * 6) * B.branches + burst[k] * 6) * d.drive);
+    const nb = Math.round(((1 + a.treble * 4) * B.branches + burst[k] * 5) * d.drive);
     const br = new Path2D(), ice = new Path2D(), bc = (P) => ({ moveTo: (x, y) => P.moveTo(x, y), lineTo: (x, y) => P.lineTo(x, y) });
     for (let i = 0; i < nb; i++) {
       const j = [20, 25, 19, 24, 4, 8, 17, 22, 14][Math.floor(rnd() * 9)], x0 = p[j * 2], y0 = p[j * 2 + 1], dx = x0 - p[0], dy = y0 - p[1], base = Math.atan2(dy, dx);
-      const ang = base + (rnd() - 0.5) * 1.6, len = (30 + rnd() * 90) * (0.6 + a.level) * s / 0.2, x1 = x0 + Math.cos(ang) * len, y1 = y0 + Math.sin(ang) * len;
-      const P = k === 1 && rnd() < 0.3 ? ice : br; ED.bolt(bc(P), x0, y0, x1, y1, 0.5, rnd, 3);
-      if (rnd() < 0.5) { const t = 0.5 + rnd() * 0.3, xm = x0 + (x1 - x0) * t, ym = y0 + (y1 - y0) * t, a2 = ang + (rnd() < 0.5 ? -0.7 : 0.7); ED.bolt(bc(P), xm, ym, xm + Math.cos(a2) * len * 0.45, ym + Math.sin(a2) * len * 0.45, 0.5, rnd, 2); }
+      const ang = base + (rnd() - 0.5) * 1.6, len = (24 + rnd() * 60) * (0.6 + a.level) * s / 0.2, x1 = x0 + Math.cos(ang) * len, y1 = y0 + Math.sin(ang) * len;
+      const P = k === 1 && rnd() < 0.3 ? ice : br; ED.bolt(bc(P), x0, y0, x1, y1, len * 0.35, rnd, 4);
+      if (rnd() < 0.5) { const t = 0.5 + rnd() * 0.3, xm = x0 + (x1 - x0) * t, ym = y0 + (y1 - y0) * t, a2 = ang + (rnd() < 0.5 ? -0.7 : 0.7); ED.bolt(bc(P), xm, ym, xm + Math.cos(a2) * len * 0.45, ym + Math.sin(a2) * len * 0.45, len * 0.15, rnd, 3); }
     }
     bx.strokeStyle = rgba(GOLD, 0.7); bx.lineWidth = 1.3; bx.stroke(br); bx.strokeStyle = rgba(AMBER, 0.15); bx.lineWidth = 5; bx.stroke(br);
     bx.strokeStyle = rgba(C.ice, 0.85); bx.lineWidth = 1.2; bx.stroke(ice); bx.strokeStyle = rgba(C.cyan, 0.2); bx.lineWidth = 5; bx.stroke(ice);

@@ -118,6 +118,10 @@
     function proj(p, yw, cx, cy, s, dst) {
       const c = Math.cos(yw), sn = Math.sin(yw);
       for (let j = 0; j < NJ; j++) { const x = p[j * 3], y = p[j * 3 + 1], z = p[j * 3 + 2]; dst[j * 2] = cx + (x * c + z * sn) * s; dst[j * 2 + 1] = cy - y * s; }
+      // orientation for the human renderer: dancer's left = joint 17, right = 22; forward = left x up
+      const Lx = p[51] - p[66], Lz = p[53] - p[68], Ll = Math.hypot(Lx, Lz) || 1, fx = -Lz, fz = Lx;
+      dst.facing = (fx * c + fz * sn) / Ll; dst.front = (-fx * sn + fz * c) > 0;
+      dst.nearLeft = (-p[51] * sn + p[53] * c) > (-p[66] * sn + p[68] * c);
       return dst;
     }
     const cur2 = new Float32Array(NJ * 2), gh2 = new Float32Array(NJ * 2);
@@ -164,6 +168,211 @@
       sx.globalCompositeOperation = 'destination-out'; sx.fillStyle = sx.strokeStyle = '#000'; ED.silhouette(sx, p, s, 0, k);
       blit(a);
     }
+  };
+  /* ================= human body renderer (36-38, v1.5.2) =================
+     ED.human(p, s, o) turns a projected pose into a human figure: skull + face profile + hair, neck, shaped torso
+     (shoulders, chest, waist, hips), tapered upper arms / forearms / hands with thumbs, thighs / calves with a calf
+     bulge, shoes; optional jacket + trousers. Parts are grouped by depth (far limbs, torso + head, near limbs) so a
+     limb in front of the body keeps its own outline. o: {build:'male'|'female', clothes:'jacket'|null,
+     hair:'short'|'pony'|'long', swing:[dx,dy] (hair lag, px)}. ED.paintHuman(cx, H, st) draws it.
+     Widths are half-widths in mm. */
+  const BUILD = {
+    male:   { delt: 48, hip: 66, waist: 0.8, chest: 0.95, bust: 14, butt: 18, limb: 1 },
+    female: { delt: 36, hip: 84, waist: 0.66, chest: 0.9, bust: 30, butt: 30, limb: 0.88 }
+  };
+  const P2 = (x, y) => [x, y];
+  function smoothClosed(path, pts) {
+    const n = pts.length; path.moveTo(pts[0][0], pts[0][1]);
+    for (let i = 0; i < n; i++) {
+      const p0 = pts[(i - 1 + n) % n], p1 = pts[i], p2 = pts[(i + 1) % n], p3 = pts[(i + 2) % n];
+      path.bezierCurveTo(p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6, p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6, p2[0], p2[1]);
+    }
+    path.closePath();
+  }
+  const sm = (t) => t * t * (3 - 2 * t);
+  /** tapered limb A->B with widths w0 (A), w1 (at um), w2 (B); bulge shifts the middle toward one side (+n / -n) */
+  function limb(path, ax, ay, bx, by, w0, w1, w2, um = 0.35, bulge = 0) {
+    let dx = bx - ax, dy = by - ay; const len = Math.hypot(dx, dy);
+    if (len < 0.5) { path.moveTo(ax + w0, ay); path.arc(ax, ay, Math.max(w0, w2), 0, TAU); return null; }
+    const tx = dx / len, ty = dy / len, nx = -ty, ny = tx, N = 8, L = [], R = [];
+    for (let i = 0; i <= N; i++) {
+      const u = i / N, w = u < um ? w0 + (w1 - w0) * sm(u / um) : w1 + (w2 - w1) * sm((u - um) / (1 - um)), b = bulge * Math.sin(Math.PI * u);
+      const x = ax + tx * u * len, y = ay + ty * u * len; L.push([x + nx * (w + b), y + ny * (w + b)]); R.push([x - nx * (w - b), y - ny * (w - b)]);
+    }
+    const an = Math.atan2(ny, nx);
+    path.moveTo(L[0][0], L[0][1]); for (let i = 1; i <= N; i++) path.lineTo(L[i][0], L[i][1]);
+    path.arc(bx, by, w2, an, an - Math.PI, true);
+    for (let i = N; i >= 0; i--) path.lineTo(R[i][0], R[i][1]);
+    path.arc(ax, ay, w0, an + Math.PI, an, true); path.closePath();
+    return { L, R, tx, ty, nx, ny, len, at: (u, side) => { const i = Math.max(0, Math.min(N, Math.round(u * N))); return side > 0 ? L[i] : side < 0 ? R[i] : [(L[i][0] + R[i][0]) / 2, (L[i][1] + R[i][1]) / 2]; } };
+  }
+  const line = (path, a, b) => { path.moveTo(a[0], a[1]); path.lineTo(b[0], b[1]); };
+  ED.human = function (p, s, o = {}) {
+    const B = BUILD[o.build] || BUILD.male, jk = o.clothes === 'jacket', lk = B.limb, f = p.facing || 0, af = Math.min(1, Math.abs(f));
+    const X = (j) => p[j * 2], Y = (j) => p[j * 2 + 1];
+    const G = [[], [], []], np = (gi) => { const q = new Path2D(); G[gi].push(q); return q; }, Dd = [new Path2D(), new Path2D(), new Path2D()], sides = [[], [], []], roots = [];
+    const nearL = !!p.nearLeft, gArm = (left) => (left === nearL ? 2 : 0);
+    // ---- torso ----
+    const c1x = (X(17) + X(22)) / 2, c1y = (Y(17) + Y(22)) / 2, c4x = (X(1) + X(5)) / 2, c4y = (Y(1) + Y(5)) / 2;
+    let ux = c1x - c4x, uy = c1y - c4y; const ul = Math.hypot(ux, uy) || 1; ux /= ul; uy /= ul;
+    const nx = -uy, ny = ux; // lateral axis (perpendicular to the spine)
+    const sh = (X(17) - X(22)) * nx + (Y(17) - Y(22)) * ny, hpd = (X(1) - X(5)) * nx + (Y(1) - Y(5)) * ny, sg = sh >= 0 ? 1 : -1;
+    const hs = Math.max(Math.abs(sh) / 2 + (B.delt + (jk ? 14 : 0)) * s, (jk ? 118 : 104) * s), hh = Math.max(Math.abs(hpd) / 2 + (B.hip + (jk ? 10 : 0)) * s, 96 * s);
+    const lat = (side, w) => [nx * sg * side * w, ny * sg * side * w];
+    const fs = Math.sign((f >= 0 ? 1 : -1) * nx * sg) || 1; // which lateral side (+1 / -1) is the dancer's front on screen
+    const at = (t) => [c1x + (c4x - c1x) * t, c1y + (c4y - c1y) * t];
+    const hem = jk ? 70 * s : 0;
+    const front = (side) => (side === fs ? B.bust * s * af : 0), back = (side) => (side === -fs ? B.butt * s * af : 0);
+    const P = (pt, side, w) => { const l = lat(side, w); return [pt[0] + l[0], pt[1] + l[1]]; };
+    const low = (d) => [c4x - ux * d, c4y - uy * d];
+    const half = (side) => [P(at(-0.1), side, 54 * s), P(at(-0.02), side, hs - 30 * s), P(at(0.1), side, hs), P(at(0.3), side, hs * B.chest + front(side)),
+      P(at(0.62), side, Math.min(hs, hh) * B.waist + (jk ? 14 * s : 0)), P(at(0.92), side, hh + back(side) * 0.6), P(low(40 * s + hem), side, hh * 0.94 + back(side))];
+    const loop = half(1).concat([low(95 * s + hem)], half(-1).reverse());
+    smoothClosed(np(1), loop); sides[1].push(loop.concat([loop[0]]));
+    // ---- neck + head ----
+    let hx = X(15) - X(14), hy = Y(15) - Y(14); const hl = Math.hypot(hx, hy) || 1; hx /= hl; hy /= hl;
+    const hcx = X(14) + (X(15) - X(14)) * 0.55, hcy = Y(14) + (Y(15) - Y(14)) * 0.55, hb = 124 * s, ha = (80 + 22 * af) * s;
+    limb(np(1), c1x - ux * 30 * s, c1y - uy * 30 * s, hcx - hx * hb * 0.35, hcy - hy * hb * 0.35, 58 * s, 50 * s, 46 * s, 0.5);
+    const sx = (f >= 0 ? 1 : -1) * -hy, sy = (f >= 0 ? 1 : -1) * hx; // head "forward" axis on screen
+    const H2 = (lu, lv) => [hcx + sx * lu + hx * lv, hcy + sy * lu + hy * lv];
+    const g = (t, c, w) => Math.exp(-((t - c) * (t - c)) / (2 * w * w));
+    const headPts = [];
+    for (let i = 0; i < 40; i++) {
+      const t = i / 40 * TAU - Math.PI, ct = Math.cos(t), st = Math.sin(t);
+      let lu = ha * ct * (st < 0 ? 0.84 + 0.16 * (1 + st) : 1), lv = hb * st;
+      if (ct > 0) lu += ha * af * (0.2 * g(t, -0.12, 0.11) + 0.07 * g(t, 0.32, 0.12) - 0.06 * g(t, -0.42, 0.08) + 0.07 * g(t, -0.6, 0.09) + 0.09 * g(t, -0.98, 0.14));
+      else lu -= ha * 0.1 * af * g(Math.abs(t), 2.5, 0.35);
+      headPts.push(H2(lu, lv));
+    }
+    const head = new Path2D(); head.moveTo(headPts[0][0], headPts[0][1]); for (const q of headPts) head.lineTo(q[0], q[1]); head.closePath(); G[1].push(head);
+    // hair
+    const hair = new Path2D(), pony = new Path2D(), sw = o.swing || [0, 0], hairPts = [], th = o.hair === 'short' ? 0.2 : 0.1;
+    const t1 = -0.15 + 0.65 * af, t2 = Math.PI + 0.15 + (o.hair === 'long' ? 0.9 : 0.5) * af;
+    for (let i = 0; i <= 14; i++) { const t = t1 + (t2 - t1) * i / 14, k = Math.sin(Math.PI * i / 14), q = 1 + th * (0.35 + 0.65 * k) + (o.hair === 'short' && i < 3 ? 0.12 * af * (3 - i) / 3 : 0); hairPts.push(H2(ha * Math.cos(t) * q * 1.04, hb * Math.sin(t) * q)); }
+    for (let i = 14; i >= 0; i--) { const t = t1 + (t2 - t1) * i / 14; hairPts.push(H2(ha * Math.cos(t) * 0.96, hb * Math.sin(t) * 0.96)); }
+    hair.moveTo(hairPts[0][0], hairPts[0][1]); for (const q of hairPts) hair.lineTo(q[0], q[1]); hair.closePath();
+    if (o.hair === 'pony' || o.hair === 'long') {
+      const r0 = H2(-ha * (o.hair === 'long' ? 0.75 : 0.9), hb * (o.hair === 'long' ? 0.35 : 0.45)), L = (o.hair === 'long' ? 330 : 230) * s;
+      const dx = -sx * 0.45 + -hx * 0.9 - sw[0] * 0.012, dy = -sy * 0.45 + -hy * 0.9 - sw[1] * 0.012, dl = Math.hypot(dx, dy) || 1;
+      limb(pony, r0[0], r0[1], r0[0] + dx / dl * L, r0[1] + dy / dl * L, (o.hair === 'long' ? 62 : 30) * s, (o.hair === 'long' ? 66 : 28) * s, (o.hair === 'long' ? 26 : 9) * s, 0.4);
+    }
+    G[1].push(hair); if (o.hair === 'pony' || o.hair === 'long') G[1].unshift(pony);
+    // face / hair details
+    const D1 = Dd[1];
+    if (p.front !== false && af > 0.28) { line(D1, H2(ha * 0.52, hb * 0.14), H2(ha * 0.78, hb * 0.12)); D1.moveTo(...H2(-ha * 0.02, hb * 0.12)); D1.quadraticCurveTo(...H2(-ha * 0.26, 0), ...H2(-ha * 0.02, -hb * 0.18)); line(D1, H2(ha * 0.5, -hb * 0.42), H2(ha * 0.72, -hb * 0.44)); }
+    else if (p.front !== false) { line(D1, H2(-ha * 0.48, hb * 0.12), H2(-ha * 0.2, hb * 0.12)); line(D1, H2(ha * 0.2, hb * 0.12), H2(ha * 0.48, hb * 0.12)); line(D1, H2(-ha * 0.22, -hb * 0.45), H2(ha * 0.22, -hb * 0.45)); }
+    for (let k = 0; k < 3; k++) { const t = t1 + (t2 - t1) * (0.25 + k * 0.22); D1.moveTo(...H2(ha * Math.cos(t) * 1.08, hb * Math.sin(t) * 1.08)); D1.quadraticCurveTo(...H2(ha * Math.cos(t + 0.3) * 0.9, hb * Math.sin(t + 0.3) * 0.98), ...H2(ha * Math.cos(t + 0.55) * 0.97, hb * Math.sin(t + 0.55) * 0.97)); }
+    // torso details: neckline / collar, centre line, hem or waist
+    const zo = fs * hs * 0.55 * af, zc = (t) => { const q = at(t), l = lat(1, zo); return [q[0] + l[0], q[1] + l[1]]; };
+    if (jk) {
+      line(D1, zc(-0.02), [c4x - ux * hem * 0.95 + lat(1, zo)[0], c4y - uy * hem * 0.95 + lat(1, zo)[1]]);
+      const nl = [at(-0.06)[0] + lat(1, 50 * s)[0], at(-0.06)[1] + lat(1, 50 * s)[1]], nr = [at(-0.06)[0] + lat(-1, 50 * s)[0], at(-0.06)[1] + lat(-1, 50 * s)[1]];
+      line(D1, nl, zc(0.28)); line(D1, nr, zc(0.28));
+      const hl0 = [c4x - ux * (hem - 22 * s) + lat(1, hh * 1.02)[0], c4y - uy * (hem - 22 * s) + lat(1, hh * 1.02)[1]], hr0 = [c4x - ux * (hem - 22 * s) + lat(-1, hh * 1.02)[0], c4y - uy * (hem - 22 * s) + lat(-1, hh * 1.02)[1]];
+      line(D1, hl0, hr0);
+      const pk = at(0.72), pl = lat(-fs, hs * 0.45); line(D1, [pk[0] + pl[0], pk[1] + pl[1]], [pk[0] + pl[0] * 0.45, pk[1] + pl[1] * 0.45]);
+    } else {
+      const cl = at(0.04); for (const side of [1, -1]) { const e = lat(side, hs * 0.72), m = lat(side, hs * 0.3); D1.moveTo(cl[0] + lat(side, 18 * s)[0], cl[1] + lat(side, 18 * s)[1]); D1.quadraticCurveTo(cl[0] + m[0] - ux * 14 * s, cl[1] + m[1] - uy * 14 * s, cl[0] + e[0], cl[1] + e[1]); }
+      line(D1, zc(0.12), zc(0.42));
+      const w0 = at(0.62); for (const side of [1, -1]) { const e = lat(side, Math.min(hs, hh) * B.waist * 0.8); D1.moveTo(w0[0] + e[0] + ux * 30 * s, w0[1] + e[1] + uy * 30 * s); D1.quadraticCurveTo(w0[0] + e[0] * 0.92, w0[1] + e[1] * 0.92, w0[0] + e[0] - ux * 30 * s, w0[1] + e[1] - uy * 30 * s); }
+      const nv = zc(0.7); D1.moveTo(nv[0] + 3, nv[1]); D1.arc(nv[0], nv[1], 3 * s / 0.25, 0, TAU);
+    }
+    // ---- arms ----
+    for (const left of [true, false]) {
+      const gi = gArm(left), Gp = null, Dp = Dd[gi], [a, e, w, ix] = left ? [17, 18, 19, 20] : [22, 23, 24, 25];
+      const k = lk, sl = jk ? 1.2 : 1;
+      const up = limb(np(gi), X(a), Y(a), X(e), Y(e), 54 * s * k * sl, 50 * s * k * sl, 38 * s * k * sl + (jk ? 4 * s : 0), 0.3);
+      const fo = limb(np(gi), X(e), Y(e), X(w), Y(w), 38 * s * k * sl + (jk ? 4 * s : 0), 40 * s * k * sl, (jk ? 34 : 26) * s * k, 0.25);
+      // hand: along the forearm, bent toward the index joint (follows treble wrist flicks)
+      let d1x = X(w) - X(e), d1y = Y(w) - Y(e); const d1 = Math.hypot(d1x, d1y) || 1; let d2x = X(ix) - X(w), d2y = Y(ix) - Y(w); const d2 = Math.hypot(d2x, d2y) || 1;
+      const hdx = d1x / d1 * 0.55 + d2x / d2 * 0.45, hdy = d1y / d1 * 0.55 + d2y / d2 * 0.45, hdl = Math.hypot(hdx, hdy) || 1, HL = Math.max(0.35, Math.min(1, d1 / (250 * s))) * 175 * s;
+      const hex = X(w) + hdx / hdl * HL, hey = Y(w) + hdy / hdl * HL;
+      limb(np(gi), X(w), Y(w), hex, hey, 24 * s * k, 33 * s * k, 17 * s * k, 0.45);
+      const ta = Math.atan2(hdy, hdx) + (left ? 0.6 : -0.6) * (f >= 0 ? 1 : -1), tsx = X(w) + hdx / hdl * HL * 0.28, tsy = Y(w) + hdy / hdl * HL * 0.28;
+      limb(np(gi), tsx, tsy, tsx + Math.cos(ta) * 70 * s, tsy + Math.sin(ta) * 70 * s, 12 * s * k, 11 * s * k, 8 * s * k, 0.4);
+      if (up) sides[gi].push(up.L, up.R); if (fo) sides[gi].push(fo.L, fo.R);
+      if (gi === 2) roots.push([X(a), Y(a), 62 * s * sl]);
+      if (fo) { if (jk) line(Dp, fo.at(0.82, 1), fo.at(0.82, -1)); line(Dp, [hex - hdx / hdl * 30 * s + (-hdy / hdl) * 10 * s, hey - hdy / hdl * 30 * s + (hdx / hdl) * 10 * s], [hex - hdx / hdl * 6 * s, hey - hdy / hdl * 6 * s]); }
+      if (up && jk) { const m = up.at(0.85, 0); Dp.moveTo(m[0] + up.nx * 14 * s, m[1] + up.ny * 14 * s); Dp.quadraticCurveTo(m[0] + up.tx * 10 * s, m[1] + up.ty * 10 * s, m[0] - up.nx * 14 * s, m[1] - up.ny * 14 * s); }
+    }
+    // ---- legs ----
+    for (const left of [true, false]) {
+      const gi = gArm(left) === 2 ? 2 : 0, Gp = null, Dp = Dd[gi], [hpj, kn, an, to] = left ? [1, 2, 3, 4] : [5, 6, 7, 8], k = lk, pt = jk ? 1.16 : 1;
+      const th = limb(np(gi), X(hpj), Y(hpj), X(kn), Y(kn), 82 * s * k * pt, 74 * s * k * pt, 50 * s * k * pt, 0.3);
+      const cfx = X(an) - X(kn), cfy = Y(an) - Y(kn);
+      const cv = limb(np(gi), X(kn), Y(kn), X(an), Y(an), 50 * s * k * pt, (jk ? 50 : 54) * s * k * pt, (jk ? 44 : 30) * s * k, 0.32, (jk ? 0 : 12 * s * (fs * (-cfy * ny + cfx * nx) > 0 ? -1 : 1)));
+      // shoe: heel behind the ankle, toe past the toe joint (foreshortens with the real foot direction)
+      const fx2 = X(to) - X(an), fy2 = Y(to) - Y(an), sc = jk ? 1.12 : 1;
+      const sxh = X(an) - fx2 * 0.32, syh = Y(an) - fy2 * 0.32 + 12 * s, sxt = X(an) + fx2 * 1.5 * sc, syt = Y(an) + fy2 * 1.5 * sc + 10 * s;
+      limb(np(gi), sxh, syh, sxt, syt, 36 * s * sc, 42 * s * sc, 28 * s * sc, 0.4);
+      if (th) sides[gi].push(th.L, th.R); if (cv) sides[gi].push(cv.L, cv.R);
+      if (gi === 2) roots.push([X(hpj), Y(hpj), 96 * s * pt]);
+      if (jk && cv) { line(Dp, cv.at(0.88, 1), cv.at(0.88, -1)); const kq = th.at(1, 0); Dp.moveTo(kq[0] + th.nx * 16 * s, kq[1] + th.ny * 16 * s); Dp.lineTo(kq[0] - th.tx * 26 * s, kq[1] - th.ty * 26 * s); }
+      else if (th) { const kq = th.at(0.95, 0); Dp.moveTo(kq[0] + th.nx * 18 * s, kq[1] + th.ny * 18 * s); Dp.quadraticCurveTo(kq[0] + th.tx * 14 * s, kq[1] + th.ty * 14 * s, kq[0] - th.nx * 18 * s, kq[1] - th.ny * 18 * s); }
+      const sl = Math.hypot(sxt - sxh, syt - syh) || 1; line(Dp, [sxh + (sxt - sxh) * 0.15, syh + (syt - syh) * 0.15 + 26 * s * sc], [sxt - (sxt - sxh) * 0.08, syt - (syt - syh) * 0.08 + 18 * s * sc]);
+    }
+    let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+    for (let i = 0; i < 26; i++) { const x = p[i * 2], y = p[i * 2 + 1]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    const pad = 200 * s + Math.abs(sw[0]) + Math.abs(sw[1]);
+    return { bb: [x0 - pad, y0 - pad, x1 + pad, y1 + pad], hair: o.hair === 'pony' || o.hair === 'long' ? [hair, pony] : [hair], g: G, d: Dd, sides, roots, head: { x: hcx, y: hcy, r: hb, ux: hx, uy: hy, sx, sy } };
+  };
+  /** paint a human: per depth group -> glow + edge strokes (outer outline survives), dark ink fill hides inner
+      seams, body fill (additive), detail lines. Near-limb roots are clipped so no seam arcs cross the torso.
+      st: {glow:[css, lw], edge:[[css, lw], ...], ink: css|null, fill: css|gradient|pattern|null, fillA, detail:[css, lw]|null, pre(cx, H, gi)} */
+  /* additive fill of the union of parts (overlaps must not double up): parts go onto a scratch canvas, then one additive blit */
+  let UF = null;
+  function devRect(bb, m, cv) {
+    const [bx0, by0, bx1, by1] = bb, xs = [bx0 * m.a + by0 * m.c + m.e, bx1 * m.a + by0 * m.c + m.e, bx0 * m.a + by1 * m.c + m.e, bx1 * m.a + by1 * m.c + m.e],
+      ys = [bx0 * m.b + by0 * m.d + m.f, bx1 * m.b + by0 * m.d + m.f, bx0 * m.b + by1 * m.d + m.f, bx1 * m.b + by1 * m.d + m.f];
+    const X0 = Math.max(0, Math.floor(Math.min(...xs))), Y0 = Math.max(0, Math.floor(Math.min(...ys))), X1 = Math.min(cv.width, Math.ceil(Math.max(...xs))), Y1 = Math.min(cv.height, Math.ceil(Math.max(...ys)));
+    return X1 > X0 && Y1 > Y0 ? [X0, Y0, X1 - X0, Y1 - Y0] : null;
+  }
+  function unionFill(cx, H, G, fill, alpha) {
+    const cv = cx.canvas, m = cx.getTransform();
+    if (!UF) { UF = document.createElement('canvas').getContext('2d'); }
+    if (UF.canvas.width < cv.width || UF.canvas.height < cv.height) { UF.canvas.width = Math.max(UF.canvas.width, cv.width); UF.canvas.height = Math.max(UF.canvas.height, cv.height); }
+    const r = devRect(H.bb, m, cv); if (!r) return; const [X0, Y0, w, h] = r, X1 = X0 + w, Y1 = Y0 + h;
+    const u = UF; u.setTransform(1, 0, 0, 1, 0, 0); u.globalCompositeOperation = 'source-over'; u.globalAlpha = 1; u.clearRect(X0, Y0, X1 - X0, Y1 - Y0);
+    u.setTransform(m); u.fillStyle = fill; for (const q of G) u.fill(q);
+    cx.save(); cx.setTransform(1, 0, 0, 1, 0, 0); cx.globalCompositeOperation = 'lighter'; cx.globalAlpha = alpha;
+    cx.drawImage(u.canvas, X0, Y0, X1 - X0, Y1 - Y0, X0, Y0, X1 - X0, Y1 - Y0); cx.restore();
+  }
+  let LY = null;
+  /** st.alpha < 1: paint the figure at full strength on a layer, then blend the whole layer once (no inner seams show through) */
+  ED.paintHuman = function (cx, H, st) {
+    if (st.alpha != null && st.alpha < 1) {
+      if (st.alpha < 0.01) return;
+      const cv = cx.canvas, m = cx.getTransform();
+      if (!LY) LY = document.createElement('canvas').getContext('2d');
+      if (LY.canvas.width < cv.width || LY.canvas.height < cv.height) { LY.canvas.width = Math.max(LY.canvas.width, cv.width); LY.canvas.height = Math.max(LY.canvas.height, cv.height); }
+      const r = devRect(H.bb, m, cv); if (!r) return; const [X0, Y0, w, h] = r;
+      LY.setTransform(1, 0, 0, 1, 0, 0); LY.globalCompositeOperation = 'source-over'; LY.globalAlpha = 1; LY.clearRect(X0, Y0, w, h); LY.setTransform(m);
+      ED.paintHuman(LY, H, { ...st, alpha: null });
+      cx.save(); cx.setTransform(1, 0, 0, 1, 0, 0); cx.globalCompositeOperation = st.blend || 'source-over'; cx.globalAlpha = st.alpha;
+      cx.drawImage(LY.canvas, X0, Y0, w, h, X0, Y0, w, h); cx.restore(); return;
+    }
+    const op = cx.globalCompositeOperation;
+    for (let gi = 0; gi < 3; gi++) {
+      const G = H.g[gi];
+      cx.save();
+      if (gi === 2 && H.roots.length) { const c = new Path2D(); c.rect(-1e4, -1e4, 3e4, 3e4); for (const [x, y, r] of H.roots) { c.moveTo(x + r, y); c.arc(x, y, r, 0, TAU); } cx.clip(c, 'evenodd'); }
+      cx.globalCompositeOperation = 'lighter'; cx.lineJoin = 'round'; cx.lineCap = 'round';
+      if (st.glow) { cx.strokeStyle = st.glow[0]; cx.lineWidth = st.glow[1]; for (const q of G) cx.stroke(q); }
+      for (const [col, lw] of st.edge || []) { cx.strokeStyle = col; cx.lineWidth = lw; for (const q of G) cx.stroke(q); }
+      if (st.pre) st.pre(cx, H, gi);
+      cx.restore();
+      if (st.ink) { cx.globalCompositeOperation = 'source-over'; cx.fillStyle = st.ink; for (const q of G) cx.fill(q); }
+      if (st.fill) unionFill(cx, H, G, st.fill, st.fillA ?? 1);
+      if (st.detail) { cx.globalCompositeOperation = 'lighter'; cx.strokeStyle = st.detail[0]; cx.lineWidth = st.detail[1]; cx.lineCap = 'round'; cx.stroke(H.d[gi]); }
+      if (st.post) { cx.save(); cx.globalCompositeOperation = 'lighter'; cx.lineJoin = 'round'; cx.lineCap = 'round'; st.post(cx, H, gi); cx.restore(); }
+    }
+    cx.globalCompositeOperation = op;
+  };
+  /** hair lag: how far the head moved in the last ~120 ms (px), so hair / ponytail swings behind the motion */
+  ED.swing = (d, p, cx, cy, s) => {
+    const hx = p[28], hy = p[29], g = d.ghostAt(120, cx, cy, s); if (!g) return [0, 0];
+    const m = 60 * s / 0.25, c = (v) => Math.max(-m, Math.min(m, v));
+    return [c((hx - g[28]) * 0.8), c((hy - g[29]) * 0.8)];
   };
   /** contour line art: two offset lines along every limb (tapered by WIDTH) + head ring */
   ED.contour = (cx, p, s, k = 0.85) => {

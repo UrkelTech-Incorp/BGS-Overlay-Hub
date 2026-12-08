@@ -1,6 +1,6 @@
 {
   "name": "bgs-overlay-hub",
-  "version": "1.5.1",
+  "version": "1.5.2",
   "description": "BGS || Aurasonic || Visual Core - OBS now-playing overlays for AIMP, Spotify, Last.fm, SoundCloud and the Aurasonic phone app",
   "main": "src/index.js",
   "directories": {
