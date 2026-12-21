@@ -45,7 +45,7 @@ body.is-playing .disc .rot{animation-play-state:running}
   <div class="title mq-box" id="title"></div><div class="artist mq-box" id="artist"></div><div class="album mq-box" id="album"></div>
   <div class="prog"><span id="cur"></span><div class="bar"><div class="fill" id="fill"></div></div><span id="dur"></span></div></div>
 </div></div></div>
-<script src="/lib/hub.js"></script><script>
+<script src="/lib/hub.js"></script><script src="/lib/bgs-fonts.js"></script><script>
 const $=BGS.$;BGS.bindProgress({fill:$('fill'),cur:$('cur'),dur:$('dur')});
 BGS.on('track',(t,p,{first})=>{if(!t)return;
  BGS.swap($('grp'),()=>{BGS.marquee($('title'),t.title);BGS.marquee($('artist'),t.artist||'');BGS.marquee($('album'),t.album||'');$('badge').textContent=BGS.sourceLabel(t);},{first,inMs:1000});});

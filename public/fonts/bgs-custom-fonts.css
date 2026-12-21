@@ -1,0 +1,299 @@
+/* BGS Overlay Hub - Tevin's custom font pack (37 fonts).
+   Family names are read from each font file's OpenType name table.
+   Loaded by /lib/base.css, so every overlay and the settings page have these fonts available. */
+
+@font-face{
+  font-family:'A Charming Font';
+  src:url(/fonts/bgs-custom/a-charming-font.ttf) format('truetype');
+  font-weight:100 900;
+  font-style:normal;
+  font-display:swap;
+}
+
+@font-face{
+  font-family:'Alex Murphy Solid';
+  src:url(/fonts/bgs-custom/alex-murphy-solid.ttf) format('truetype');
+  font-weight:100 900;
+  font-style:normal;
+  font-display:swap;
+}
+
+@font-face{
+  font-family:'Astro 867';
+  src:url(/fonts/bgs-custom/astro-867.ttf) format('truetype');
+  font-weight:100 900;
+  font-style:normal;
+  font-display:swap;
+}
+
+@font-face{
+  font-family:'Astro 868';
+  src:url(/fonts/bgs-custom/astro-868.ttf) format('truetype');
+  font-weight:100 900;
+  font-style:normal;
+  font-display:swap;
+}
+
+@font-face{
+  font-family:'Astro 869';
+  src:url(/fonts/bgs-custom/astro-869.ttf) format('truetype');
+  font-weight:100 900;
+  font-style:normal;
+  font-display:swap;
+}
+
+@font-face{
+  font-family:'BEAST';
+  src:url(/fonts/bgs-custom/beast.otf) format('opentype');
+  font-weight:100 900;
+  font-style:normal;
+  font-display:swap;
+}
+
+@font-face{
+  font-family:'Blood Crow';
+  src:url(/fonts/bgs-custom/blood-crow.ttf) format('truetype');
+  font-weight:100 900;
+  font-style:normal;
+  font-display:swap;
+}
+
+@font-face{
+  font-family:'Casper';
+  src:url(/fonts/bgs-custom/casper.ttf) format('truetype');
+  font-weight:100 900;
+  font-style:normal;
+  font-display:swap;
+}
+
+@font-face{
+  font-family:'Crown Title';
+  src:url(/fonts/bgs-custom/crown-title.ttf) format('truetype');
+  font-weight:100 900;
+  font-style:normal;
+  font-display:swap;
+}
+
+@font-face{
+  font-family:'DEPLETED URANIUM';
+  src:url(/fonts/bgs-custom/depleted-uranium.ttf) format('truetype');
+  font-weight:100 900;
+  font-style:normal;
+  font-display:swap;
+}
+
+@font-face{
+  font-family:'Empire';
+  src:url(/fonts/bgs-custom/empire.ttf) format('truetype');
+  font-weight:100 900;
+  font-style:normal;
+  font-display:swap;
+}
+
+@font-face{
+  font-family:'Estave';
+  src:url(/fonts/bgs-custom/estave.ttf) format('truetype');
+  font-weight:100 900;
+  font-style:normal;
+  font-display:swap;
+}
+
+@font-face{
+  font-family:'Fette classic UNZ Fraktur';
+  src:url(/fonts/bgs-custom/fette-classic-unz-fraktur.ttf) format('truetype');
+  font-weight:100 900;
+  font-style:normal;
+  font-display:swap;
+}
+
+@font-face{
+  font-family:'Fonstars';
+  src:url(/fonts/bgs-custom/fonstars.otf) format('opentype');
+  font-weight:100 900;
+  font-style:normal;
+  font-display:swap;
+}
+
+@font-face{
+  font-family:'Ghostbusters';
+  src:url(/fonts/bgs-custom/ghostbusters.ttf) format('truetype');
+  font-weight:100 900;
+  font-style:normal;
+  font-display:swap;
+}
+
+@font-face{
+  font-family:'Icebox Art Condensed Italic';
+  src:url(/fonts/bgs-custom/icebox-art-condensed-italic.ttf) format('truetype');
+  font-weight:100 900;
+  font-style:normal;
+  font-display:swap;
+}
+
+@font-face{
+  font-family:'Icebox Art Condensed';
+  src:url(/fonts/bgs-custom/icebox-art-condensed.ttf) format('truetype');
+  font-weight:100 900;
+  font-style:normal;
+  font-display:swap;
+}
+
+@font-face{
+  font-family:'Icebox Art Italic';
+  src:url(/fonts/bgs-custom/icebox-art-italic.ttf) format('truetype');
+  font-weight:100 900;
+  font-style:normal;
+  font-display:swap;
+}
+
+@font-face{
+  font-family:'Icebox Art Staggered Italic';
+  src:url(/fonts/bgs-custom/icebox-art-staggered-italic.ttf) format('truetype');
+  font-weight:100 900;
+  font-style:normal;
+  font-display:swap;
+}
+
+@font-face{
+  font-family:'Icebox Art Staggered';
+  src:url(/fonts/bgs-custom/icebox-art-staggered.ttf) format('truetype');
+  font-weight:100 900;
+  font-style:normal;
+  font-display:swap;
+}
+
+@font-face{
+  font-family:'Icebox Art';
+  src:url(/fonts/bgs-custom/icebox-art.ttf) format('truetype');
+  font-weight:100 900;
+  font-style:normal;
+  font-display:swap;
+}
+
+@font-face{
+  font-family:'Kingdom Hearts';
+  src:url(/fonts/bgs-custom/kingdom-hearts.ttf) format('truetype');
+  font-weight:100 900;
+  font-style:normal;
+  font-display:swap;
+}
+
+@font-face{
+  font-family:'Luckiest Guy';
+  src:url(/fonts/bgs-custom/luckiest-guy.ttf) format('truetype');
+  font-weight:100 900;
+  font-style:normal;
+  font-display:swap;
+}
+
+@font-face{
+  font-family:'Mardox';
+  src:url(/fonts/bgs-custom/mardox.ttf) format('truetype');
+  font-weight:100 900;
+  font-style:normal;
+  font-display:swap;
+}
+
+@font-face{
+  font-family:'Marvel';
+  src:url(/fonts/bgs-custom/marvel.ttf) format('truetype');
+  font-weight:100 900;
+  font-style:normal;
+  font-display:swap;
+}
+
+@font-face{
+  font-family:'Nasalization';
+  src:url(/fonts/bgs-custom/nasalization.ttf) format('truetype');
+  font-weight:100 900;
+  font-style:normal;
+  font-display:swap;
+}
+
+@font-face{
+  font-family:'Pokemon Solid';
+  src:url(/fonts/bgs-custom/pokemon-solid.ttf) format('truetype');
+  font-weight:100 900;
+  font-style:normal;
+  font-display:swap;
+}
+
+@font-face{
+  font-family:'Polar Snow';
+  src:url(/fonts/bgs-custom/polar-snow.ttf) format('truetype');
+  font-weight:100 900;
+  font-style:normal;
+  font-display:swap;
+}
+
+@font-face{
+  font-family:'Potra';
+  src:url(/fonts/bgs-custom/potra-light.ttf) format('truetype');
+  font-weight:100 900;
+  font-style:normal;
+  font-display:swap;
+}
+
+@font-face{
+  font-family:'Powerpuff';
+  src:url(/fonts/bgs-custom/powerpuff.otf) format('opentype');
+  font-weight:100 900;
+  font-style:normal;
+  font-display:swap;
+}
+
+@font-face{
+  font-family:'Powtex';
+  src:url(/fonts/bgs-custom/powtex.ttf) format('truetype');
+  font-weight:100 900;
+  font-style:normal;
+  font-display:swap;
+}
+
+@font-face{
+  font-family:'Prince';
+  src:url(/fonts/bgs-custom/prince.ttf) format('truetype');
+  font-weight:100 900;
+  font-style:normal;
+  font-display:swap;
+}
+
+@font-face{
+  font-family:'Punched';
+  src:url(/fonts/bgs-custom/punched.ttf) format('truetype');
+  font-weight:100 900;
+  font-style:normal;
+  font-display:swap;
+}
+
+@font-face{
+  font-family:'snowkybrush';
+  src:url(/fonts/bgs-custom/snowkybrush.ttf) format('truetype');
+  font-weight:100 900;
+  font-style:normal;
+  font-display:swap;
+}
+
+@font-face{
+  font-family:'Vampire';
+  src:url(/fonts/bgs-custom/vampire.ttf) format('truetype');
+  font-weight:100 900;
+  font-style:normal;
+  font-display:swap;
+}
+
+@font-face{
+  font-family:'VENOM';
+  src:url(/fonts/bgs-custom/venom.ttf) format('truetype');
+  font-weight:100 900;
+  font-style:normal;
+  font-display:swap;
+}
+
+@font-face{
+  font-family:'WRESTLEMANIA';
+  src:url(/fonts/bgs-custom/wrestlemania.ttf) format('truetype');
+  font-weight:100 900;
+  font-style:normal;
+  font-display:swap;
+}

@@ -1,3 +1,5 @@
+@import url(/fonts/bgs-custom-fonts.css);
+@font-face{font-family:'Bebas Neue';font-weight:400;src:url(/fonts/BebasNeue-Regular.ttf) format('truetype');font-display:swap}
 /* BGS Overlay Hub — shared styles. Palette 1: Savage Red #D30000, Electric Blue #007FFF,
    Psychedelic Purple #DF00FF, Platinum #E5E4E2. */
 @font-face{font-family:Inter;font-weight:400;src:url(/fonts/inter-400.woff2) format('woff2')}

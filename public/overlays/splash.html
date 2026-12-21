@@ -32,7 +32,7 @@ svg.banner{position:absolute;left:0;top:0;width:960px;height:340px;overflow:visi
   <div class="meta"><div class="k"><span>♪ NOW PLAYING</span><span class="badge" id="badge"></span></div><div class="title mq-box" id="title"></div><div class="artist mq-box" id="artist"></div></div></div>
  <div class="prog"><i id="sc"></i></div><div class="time" style="right:150px;top:236px;bottom:auto"><span id="cur"></span> / <span id="dur"></span></div>
 </div></div>
-<script src="/lib/hub.js"></script><script>
+<script src="/lib/hub.js"></script><script src="/lib/bgs-fonts.js"></script><script>
 const $=BGS.$;BGS.bindProgress({scale:$('sc'),cur:$('cur'),dur:$('dur')});
 const RAIN=['#a24bff','#ff2bd6','#ff3b30','#ff7a00','#ffd400','#3ddc4f','#22d3ee','#3b82ff'];
 const cv=$('cv'),cx=cv.getContext('2d');let splats=[],seed=1;

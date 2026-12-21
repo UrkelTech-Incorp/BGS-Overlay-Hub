@@ -5,7 +5,13 @@
    white sweatshirt + sweatpants, chunky white sneakers) dances to the LIVE FFT on a small glossy black floor that mirrors
    it (public/lib/divino-cat.js). The rest is transparent for OBS. A small NOW PLAYING panel sits beside / below the cat. */
 #cvB{z-index:1}#cvF{z-index:4}
-.tile{border-radius:4px;box-shadow:0 0 0 1px rgba(255,255,255,.5),0 0 14px rgba(201,241,255,.35)}
+.tile{position:relative;isolation:isolate;overflow:hidden;border-radius:7px;background:linear-gradient(135deg,rgba(53,200,255,.22),rgba(191,140,255,.16),rgba(255,255,255,.08));box-shadow:0 0 0 1px rgba(255,255,255,.55),0 0 16px rgba(90,205,255,.28),inset 0 0 18px rgba(255,255,255,.08)}
+.tile:after{content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;padding:1px;background:linear-gradient(125deg,#dffaff,#72dcff,#c6a4ff,#f5d8ff,#dffaff);background-size:260% 260%;animation:divino-spectrum 8s linear infinite;mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);mask-composite:exclude}
+.tile img{position:relative;z-index:0;border-radius:inherit}
+.hd small{background:linear-gradient(110deg,#35c8ff,#bca5ff,#f5d8ff,#35c8ff);background-size:240% 100%;background-clip:text;-webkit-background-clip:text;color:transparent;animation:divino-spectrum 9s linear infinite}
+.tmw .bar i{background:linear-gradient(90deg,#c9f1ff,#79dcff,#c8a5ff,#fff);background-size:220% 100%;animation:divino-spectrum 6s linear infinite;box-shadow:0 0 8px rgba(160,220,255,.9)}
+@keyframes divino-spectrum{0%{background-position:0% 50%}100%{background-position:240% 50%}}
+@media(prefers-reduced-motion:reduce){.tile:after,.hd small,.tmw .bar i{animation:none}}
 .hd{position:absolute;display:flex;justify-content:space-between;font:700 12px/1 Orbitron,Inter;letter-spacing:.2em;color:#fff;text-shadow:0 0 8px rgba(255,255,255,.6)}
 .hd small{font:600 11px/1 Orbitron,Inter;color:#35C8FF;letter-spacing:.2em}
 .title{font:700 25px/1.1 Rajdhani,Inter;letter-spacing:.05em;color:#fff;text-shadow:0 0 10px rgba(255,255,255,.35)}
@@ -22,7 +28,7 @@
  <div class="te-idle" id="idle">NO MUSIC PLAYING</div>
 </div></div>
 <script type="importmap">{"imports":{"three":"/vendor/three/three.module.min.js"}}</script>
-<script src="/lib/hub.js"></script><script src="/lib/bgs-dimension-engine.js"></script><script src="/lib/time-echo.js"></script><script src="/lib/echo-dance.js"></script><script src="/lib/divino-cat.js"></script>
+<script src="/lib/hub.js"></script><script src="/lib/bgs-fonts.js"></script><script src="/lib/bgs-dimension-engine.js"></script><script src="/lib/time-echo.js"></script><script src="/lib/echo-dance.js"></script><script src="/lib/divino-cat.js"></script>
 <script type="module">
 // the plush 3D cat (three.js); until it is ready, or if WebGL is missing, the 2D painter draws the cat
 import * as THREE from 'three'; import { createCat3D } from '/lib/divino-cat3d.js';

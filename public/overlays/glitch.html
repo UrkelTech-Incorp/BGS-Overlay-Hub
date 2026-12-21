@@ -43,7 +43,7 @@
     <div class="segs" id="segs"></div><div class="tm"><span id="cur"></span><span id="dur"></span></div></div>
   </div><div class="corner">BGS//AURASONIC//VISUAL_CORE</div></div>
 </div></div></div>
-<script src="/lib/hub.js"></script><script>
+<script src="/lib/hub.js"></script><script src="/lib/bgs-fonts.js"></script><script>
 const $=BGS.$,NSEG=32;$('segs').innerHTML='<i></i>'.repeat(NSEG);const segs=[...$('segs').children];
 BGS.bindProgress({cur:$('cur'),dur:$('dur')});let lastOn=-1;
 BGS.onFrame(()=>{const f=BGS.progress().frac,on=Math.floor(f*NSEG);if(on!==lastOn){segs.forEach((s,i)=>{s.className=i<on?'on':i===on?'head':''});lastOn=on}});

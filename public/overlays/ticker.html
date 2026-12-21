@@ -22,7 +22,7 @@ body .root{transform:translateY(-30px)}body.is-visible .root{transform:none}
  <div class="lane" id="lane"><div class="run" id="run"></div></div>
  <div class="time"><span id="cur"></span>&nbsp;/&nbsp;<span id="dur"></span></div>
  <div class="pl"><i id="sc"></i></div></div></div></div>
-<script src="/lib/hub.js"></script><script>
+<script src="/lib/hub.js"></script><script src="/lib/bgs-fonts.js"></script><script>
 const $=BGS.$;BGS.bindProgress({scale:$('sc'),cur:$('cur'),dur:$('dur')});
 let anim=null;
 function build(t){const run=$('run'),lane=$('lane');const esc=s=>String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));

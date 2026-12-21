@@ -23,7 +23,7 @@ canvas{position:absolute;left:0;top:0;width:800px;height:300px}
   <div class="meta"><div class="k"><span>NOW PLAYING</span><span class="badge" id="badge"></span></div><div class="title mq-box" id="title"></div><div class="artist mq-box" id="artist"></div>
    <div class="tm"><span id="cur"></span><div class="bar"><i id="sc" style="width:100%;transform-origin:left"></i></div><span id="dur"></span></div></div></div>
 </div></div>
-<script src="/lib/hub.js"></script><script>
+<script src="/lib/hub.js"></script><script src="/lib/bgs-fonts.js"></script><script>
 const $=BGS.$;BGS.bindProgress({scale:$('sc'),cur:$('cur'),dur:$('dur')});
 const cv=$('cv'),cx=cv.getContext('2d');const CXX=400,CYY=150,W=720,H=220,IN=58;
 function hex(s,dx=0,dy=0){const w=W*s/2,h=H*s/2,i=IN*s;cx.beginPath();cx.moveTo(CXX-w+i+dx,CYY-h+dy);cx.lineTo(CXX+w-i+dx,CYY-h+dy);cx.lineTo(CXX+w+dx,CYY+dy);cx.lineTo(CXX+w-i+dx,CYY+h+dy);cx.lineTo(CXX-w+i+dx,CYY+h+dy);cx.lineTo(CXX-w+dx,CYY+dy);cx.closePath();}

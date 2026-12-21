@@ -81,6 +81,13 @@
       accent = Math.max(0, accent - sec * 3);
       const fl = (a.treble * 0.9 + accent * 0.4) * drive;
       tgt.tilt += Math.sin(flPh) * 4 * fl; tgt.lhy += Math.sin(flPh + 0.6) * 1.6 * fl; tgt.rhy += Math.sin(flPh + 2.2) * 1.6 * fl; tgt.shrug += Math.max(0, Math.sin(flPh)) * 1.2 * fl;
+      // Secondary groove: small head/shoulder/weight accents layered over the original 17-pose routine.
+      // These add life without changing the choreography or the mascot's relaxed idle pose.
+      const groove = clamp(drive * 1.25, 0, 1), halfBeat = bph * TAU;
+      tgt.hx += Math.sin(halfBeat + 0.55) * 1.05 * groove;
+      tgt.lean += Math.sin(halfBeat * 0.5 + 1.1) * 1.15 * groove;
+      tgt.tilt += Math.sin(halfBeat + 1.8) * 1.35 * groove;
+      tgt.shrug += Math.sin(halfBeat * 2 + 0.35) * 0.65 * groove;
       // idle breathing (tiny)
       breath += sec * 1.6; tgt.shrug += Math.sin(breath) * 0.25 * (1 - amp);
       // soft springs (plush follow-through), sub-stepped

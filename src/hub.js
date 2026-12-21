@@ -5,6 +5,7 @@ const os = require('os');
 const path = require('path');
 const { WebSocketServer, WebSocket } = require('ws');
 const { Config } = require('./config');
+const { DimensionStore } = require('./dimensions');
 const { Selector } = require('./select');
 const { ArtStore } = require('./art');
 const { ArtLookup, sameSong } = require('./artlookup');
@@ -16,7 +17,7 @@ const { PcAudioSource } = require('./sources/pcaudio');
 const { AudioArbiter } = require('./audio/arbiter');
 const { sampleTrack } = require('./sources/mock');
 
-const VERSION = '1.6.1';
+const VERSION = '1.6.3';
 const PUBLIC = path.join(__dirname, '..', 'public');
 const OVERLAYS = ['card', 'chrome', 'vinyl', 'spectrum', 'glitch', 'minimal', 'pulse', 'ticker', 'splash', 'waveform', 'drip', 'hex', 'warp', 'suit', 'duo',
   // Depth pack: 13 3D styles (public/lib/fx.js + depth3d.js)
@@ -27,7 +28,9 @@ const OVERLAYS = ['card', 'chrome', 'vinyl', 'spectrum', 'glitch', 'minimal', 'p
   'echostage', 'echocity', 'echosunset', 'echoholo', 'echoline', 'echolight',
   // 39: the fluffy white dancing cat from the "Divino!!" clip (public/lib/divino-cat.js)
   'divinocat'];
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.woff2': 'font/woff2', '.ttf': 'font/ttf', '.svg': 'image/svg+xml', '.png': 'image/png', '.json': 'application/json', '.ico': 'image/x-icon', '.glb': 'model/gltf-binary', '.mp4': 'video/mp4' };
+// Reptar character overlays (v1.6.3): extra routes, not part of the 39-visualizer gallery / dimension catalog.
+const MASCOT_OVERLAYS = ['djreptar', 'rugratsreptar'];
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.woff2': 'font/woff2', '.ttf': 'font/ttf', '.otf': 'font/otf', '.svg': 'image/svg+xml', '.png': 'image/png', '.json': 'application/json', '.ico': 'image/x-icon', '.glb': 'model/gltf-binary', '.mp4': 'video/mp4' };
 
 // "Local" = the request comes from this very PC (loopback, or one of this PC's own addresses).
 const isLoopback = (req) => {
@@ -61,6 +64,9 @@ function createHub(opts = {}) {
   const selector = new Selector();
   const statuses = { smtc: { state: 'off' }, phone: { state: 'waiting', message: 'No phone connected' }, spotify: { state: 'off' }, lastfm: { state: 'off' }, pcaudio: { state: 'off' } };
   const getCfg = () => cfg.get();
+  // Per-visualizer dimension stacks (BGS Dimension Selector). Stored next to config.json in data/; in memory only when config is disabled.
+  const dimsFile = opts.dimensionsFile !== undefined ? opts.dimensionsFile : (cfg.file ? path.join(path.dirname(cfg.file), 'visualizer-dimensions.json') : null);
+  const dims = new DimensionStore(dimsFile, OVERLAYS);
   const log = opts.log || ((...a) => console.log(...a));
 
   let current = null;          // last broadcast state
@@ -250,10 +256,34 @@ function createHub(opts = {}) {
     try {
       if (p === '/favicon.ico') { res.writeHead(204); return res.end(); }
       if (p === '/' || p === '/settings') return sendFile(res, path.join(PUBLIC, 'settings.html'));
+      // ---- Reptar Character Studio (v1.6.3) ----
+      if (p === '/mascots' || p === '/mascots/') return sendFile(res, path.join(PUBLIC, 'mascots', 'index.html'));
+      if (p === '/api/mascots' && req.method === 'GET') {
+        const file = path.join(__dirname, '..', 'data', 'reptar-mascots.json');
+        let data; try { data = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { data = { version: 1, characters: {} }; }
+        return json(res, 200, data);
+      }
+      if (p === '/api/mascots' && req.method === 'POST') {
+        if (!needLocal(req, res)) return;
+        const patch = await readBody(req);
+        const file = path.join(__dirname, '..', 'data', 'reptar-mascots.json');
+        let data; try { data = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { data = { version: 1, characters: {} }; }
+        data.characters = data.characters || {};
+        for (const id of ['djreptar', 'rugratsreptar']) {
+          const v = patch[id]; if (!v || typeof v !== 'object') continue;
+          const old = data.characters[id] || {};
+          const num = (x, lo, hi, fallback) => Number.isFinite(+x) ? Math.max(lo, Math.min(hi, +x)) : fallback;
+          data.characters[id] = { ...old, intensity: num(v.intensity, 0, 100, old.intensity ?? 65), danceSpeed: num(v.danceSpeed, 0.4, 1.8, old.danceSpeed ?? 1), glow: num(v.glow, 0, 100, old.glow ?? 70), gradient: ['turquoise','prism','purple','classic','gold'].includes(v.gradient) ? v.gradient : (old.gradient || 'turquoise'), enabled: typeof v.enabled === 'boolean' ? v.enabled : old.enabled !== false, showName: typeof v.showName === 'boolean' ? v.showName : old.showName !== false, showStage: typeof v.showStage === 'boolean' ? v.showStage : old.showStage !== false };
+        }
+        fs.mkdirSync(path.dirname(file), { recursive: true });
+        const tmp = file + '.tmp'; fs.writeFileSync(tmp, JSON.stringify(data, null, 2)); fs.renameSync(tmp, file);
+        return json(res, 200, { ok: true, ...data });
+      }
       if (p.startsWith('/overlay/')) {
         const name = p.slice(9).replace(/\/$/, '');
+        if (MASCOT_OVERLAYS.includes(name)) return sendFile(res, path.join(PUBLIC, 'overlays', name + '.html'));
         if (!OVERLAYS.includes(name)) { res.writeHead(404); return res.end('Unknown overlay'); }
-        return sendFile(res, path.join(PUBLIC, 'overlays', name + '.html'));
+        return sendOverlay(res, name);
       }
       if (p === '/art/current') {
         const t = current && current.track;
@@ -267,6 +297,36 @@ function createHub(opts = {}) {
         if (!a) { res.writeHead(404); return res.end(); }
         // content-hashed URL: safe to cache forever; CORS so canvases / three.js textures stay untainted
         res.writeHead(200, { 'Content-Type': a.type, 'Cache-Control': 'public, max-age=31536000, immutable', 'Access-Control-Allow-Origin': '*' }); return res.end(a.buf);
+      }
+      // ---- BGS Dimension Selector (per-visualizer dimension stacks) ----
+      if (p === '/dimensions' || p === '/dimensions/') return sendFile(res, path.join(PUBLIC, 'dimensions.html'));
+      if ((p === '/api/dimensions/health' || p === '/api/health') && req.method === 'GET') return json(res, 200, { ok: true, service: 'BGS Dimension Selector', hub: 'BGS Overlay Hub', version: VERSION, port: port0() });
+      if ((p === '/api/dimensions/catalog' || p === '/api/catalog') && req.method === 'GET') return json(res, 200, dims.catalog());
+      if (p === '/api/dimensions/config' && req.method === 'GET') return json(res, 200, dims.all());
+      if (p === '/api/dimensions/copy' && req.method === 'POST') {
+        if (!needLocal(req, res)) return;
+        const b = await readBody(req);
+        const r = dims.copy(String(b.from || ''), b.to);
+        return json(res, r.error ? r.code : 200, r);
+      }
+      {
+        const dm = p.match(/^\/api\/(?:dimensions\/)?visualizers\/([a-z0-9-]+)(\/reset)?$/);
+        if (dm) {
+          const id = dm[1];
+          if (!dims.has(id)) return json(res, 404, { error: 'Unknown visualizer' });
+          if (req.method === 'GET' && !dm[2]) return json(res, 200, dims.forOverlay(id));
+          if ((req.method === 'PUT' || req.method === 'POST') && !dm[2]) {
+            if (!needLocal(req, res)) return;
+            const b = await readBody(req);
+            const r = dims.set(id, b.enabledDimensions);
+            return json(res, r.error ? r.code : 200, r);
+          }
+          if ((req.method === 'POST' || req.method === 'DELETE') && dm[2]) {
+            if (!needLocal(req, res)) return;
+            const r = dims.reset(id);
+            return json(res, r.error ? r.code : 200, r);
+          }
+        }
       }
       if (p === '/api/info') return json(res, 200, { name: 'BGS Overlay Hub', version: VERSION, port: port0(), ips: lanIPs(), overlays: OVERLAYS, platform: process.platform, spotifyRedirect: redirectUri() });
       if (p === '/api/state') return json(res, 200, current || await buildState());
@@ -316,9 +376,23 @@ function createHub(opts = {}) {
     } catch (e) { log('[http] error', e); if (!res.headersSent) json(res, 500, { error: e.message }); }
   });
 
+  // Serve an overlay page with its saved dimension stack injected ahead of every other script, so the
+  // runtime (/lib/bgs-dimensions.js) can apply it before the overlay's own code reads ?d4/?d5/?d6.
+  const sendOverlay = (res, name) => {
+    fs.readFile(path.join(PUBLIC, 'overlays', name + '.html'), 'utf8', (err, html) => {
+      if (err) { res.writeHead(404); return res.end('Not found'); }
+      const cfgJson = JSON.stringify(dims.forOverlay(name)).replace(/</g, '\\u003c');
+      const tag = '<script>window.BGS_DIMENSIONS=' + cfgJson + '<\/script><script src="/lib/bgs-dimensions.js"><\/script>';
+      const i = html.search(/<script\b/i);
+      html = i >= 0 ? html.slice(0, i) + tag + html.slice(i) : html.replace(/<\/body>/i, tag + '</body>');
+      res.writeHead(200, { 'Content-Type': MIME['.html'], 'Cache-Control': 'no-cache' });
+      res.end(html);
+    });
+  };
+
   let hb, aw;
   return {
-    cfg, selector, art, sources, statuses, server, wss,
+    cfg, selector, art, sources, statuses, server, wss, dims,
     start() {
       return new Promise((resolve, reject) => {
         server.once('error', reject);

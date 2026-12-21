@@ -28,7 +28,7 @@ canvas{position:absolute;left:0;top:0;width:1120px;height:140px}
    <div class="meta"><div class="lab">NOW PLAYING<span class="badge" id="badge"></span></div><div class="title mq-box" id="title"></div><div class="artist mq-box" id="artist"></div></div></div>
   <div class="time"><span id="cur"></span> / <span id="dur"></span></div>
   <div class="pl"><i id="sc"></i></div></div></div></div></div>
-<script src="/lib/hub.js"></script><script>
+<script src="/lib/hub.js"></script><script src="/lib/bgs-fonts.js"></script><script>
 const $=BGS.$;BGS.bindProgress({scale:$('sc'),cur:$('cur'),dur:$('dur')});
 const cv=$('cv'),cx=cv.getContext('2d');const N=64,X0=1230,X1=2200;
 BGS.onFrame(()=>{cx.clearRect(0,0,2240,280);const pal=BGS.pal;if(!pal)return;

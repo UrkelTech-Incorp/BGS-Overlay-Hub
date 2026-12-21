@@ -36,7 +36,7 @@
   <div class="artist mq-box" id="artist"></div>
   <div class="dp-tm"><span id="cur"></span><div class="bar"><i id="sc"></i></div><span id="dur"></span></div></div>
 </div></div>
-<script src="/lib/hub.js"></script><script src="/lib/fx.js"></script>
+<script src="/lib/hub.js"></script><script src="/lib/bgs-fonts.js"></script><script src="/lib/fx.js"></script>
 <script>
 const $=BGS.$;BGS.bindProgress({scale:$('sc'),cur:$('cur'),dur:$('dur')});
 BGS.on('track',(t,p,{first})=>{if(!t)return;BGS.swap($('content'),()=>{BGS.marquee($('title'),t.title);BGS.marquee($('artist'),t.artist||'');$('badge').textContent=BGS.sourceLabel(t);},{first});});

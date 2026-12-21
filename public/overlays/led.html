@@ -26,7 +26,7 @@
 <div class="content" id="content"><div class="dp-k"><span id="badge" class="badge"></span></div><div class="artist mq-box" id="artist"></div><div class="title" id="title"></div>
  <div class="dp-tm"><span id="cur"></span><div class="bar"><i id="sc"></i></div><span id="dur"></span></div></div>
 </div></div>
-<script src="/lib/hub.js"></script><script src="/lib/fx.js"></script>
+<script src="/lib/hub.js"></script><script src="/lib/bgs-fonts.js"></script><script src="/lib/fx.js"></script>
 <script>
 const $=BGS.$;BGS.bindProgress({scale:$('sc'),cur:$('cur'),dur:$('dur')});
 BGS.on('track',(t,p,{first})=>{if(!t)return;BGS.swap($('content'),()=>{BGS.marquee($('title'),t.title);BGS.marquee($('artist'),t.artist||'');$('badge').textContent=BGS.sourceLabel(t);},{first});});
@@ -34,9 +34,10 @@ const CW=1170,CH=148,COLS=180,ROWS=22,PX=CW/COLS,PY=CH/ROWS;
 const cv=$('led'),cx=cv.getContext('2d');const FIT=BGS.fitCanvas(cv,CW,CH);
 const tc=document.createElement('canvas');tc.height=ROWS;const tx=tc.getContext('2d',{willReadFrequently:true});
 let mask=null,mw=0,flash=0,lastPh=0,swapT=1;
-function raster(text){const f='700 19px Rajdhani, Inter';tx.font=f;const w=Math.ceil(tx.measureText(text).width)+4;tc.width=Math.max(COLS,w);tx.font=f;tx.clearRect(0,0,tc.width,ROWS);tx.fillStyle='#fff';tx.textBaseline='middle';tx.fillText(text.toUpperCase(),2,ROWS/2+1);
+function raster(text){const bf=window.BGS&&BGS.font;const f=bf?"400 19px '"+bf.family+"', Rajdhani, Inter":'700 19px Rajdhani, Inter';tx.font=f;const w=Math.ceil(tx.measureText(text).width)+4;tc.width=Math.max(COLS,w);tx.font=f;tx.clearRect(0,0,tc.width,ROWS);tx.fillStyle='#fff';tx.textBaseline='middle';tx.fillText(text.toUpperCase(),2,ROWS/2+1);
  const d=tx.getImageData(0,0,tc.width,ROWS).data;mask=new Uint8Array(tc.width*ROWS);for(let i=0;i<mask.length;i++)mask[i]=d[i*4+3]>120?1:0;mw=w;}
 document.fonts&&document.fonts.load('700 19px Rajdhani');
+window.BGS_FONT_RERASTER=()=>{const t=BGS.track;if(t){const bf=BGS.font;const go=()=>raster((t.title||'')+'   ·   '+(t.artist||''));if(bf&&document.fonts)document.fonts.load("19px '"+bf.family+"'").then(go,go);else go();}};
 BGS.on('track',(t)=>{if(!t)return;swapT=0;setTimeout(()=>raster((t.title||'')+'   ·   '+(t.artist||'')),250);});
 const rgb=(k)=>(BGS.pal&&BGS.pal[k+'rgb'])||[0,200,255];
 BGS.onFrame((dt,now)=>{const s=FIT.s;cx.setTransform(s,0,0,s,0,0);cx.clearRect(0,0,CW,CH);

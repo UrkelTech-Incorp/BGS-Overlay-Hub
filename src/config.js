@@ -23,6 +23,7 @@ const DEFAULTS = {
     beat: 'auto',        // auto | off  (beat pulse; real beat from phone, simulated otherwise)
     pauseHideSec: 8,     // hide overlay this long after pausing (0 = never)
     badge: true,         // show "via AIMP" source badge
+    font: '',            // '' = each overlay's built-in fonts, or a font id from /lib/bgs-fonts.js (e.g. 'blood-crow')
   },
 };
 

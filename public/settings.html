@@ -1,5 +1,5 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><title>BGS Overlay Hub</title><meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="stylesheet" href="/lib/base.css">
+<link rel="stylesheet" href="/lib/base.css"><script src="/lib/bgs-fonts.js" defer></script>
 <style>
 html,body{overflow:auto;height:auto;background:#05060A}
 body{background:radial-gradient(900px 500px at 10% -10%,rgba(0,127,255,.22),transparent),radial-gradient(800px 500px at 100% 0,rgba(223,0,255,.16),transparent),#05060A;min-height:100vh}
@@ -41,9 +41,16 @@ input[type=text],input[type=password],select{width:100%;background:#0b0d14;color
  <div><label>Colours</label><select id="oColors"><option value="art">Pulled from the album art</option><option value="theme">Always the theme colours</option></select></div>
  <div><label>Beat pulse</label><select id="oBeat"><option value="auto">On (real beat from phone, simulated otherwise)</option><option value="off">Off</option></select></div>
  <div><label>Hide after pause (seconds, 0 = never)</label><input type="text" id="oPause"></div>
+ <div><label>Font (title &amp; artist)</label><select id="oFont"><option value="">Overlay default (built-in fonts)</option></select><div id="fontPrev" style="margin-top:6px;font-size:22px;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">BGS Aurasonic Visual Core</div></div>
  <div><label>"via source" badge</label><select id="oBadge"><option value="true">Show</option><option value="false">Hide</option></select></div></div>
  <div style="margin-top:12px"><button id="saveOv">Save overlay defaults</button> <span class="small">&nbsp;These apply to every overlay. You can override any of them per overlay by adding <code>?theme=aurasonic&amp;colors=theme&amp;scale=1.2</code> to the URL.</span></div></div>
 <div class="grid" id="ovGrid" style="margin-top:16px"></div>
+
+<h2>Dimension Control — choose dimensions per visualizer</h2>
+<div class="panel row" id="dimPanel"><div style="flex:3"><b>BGS Dimension Selector</b><div class="small">Give every visualizer its own dimension stack (2D, 2.5D, 3D … 16D), with live preview, save, reset and copy between visualizers. Hologram ships with every tier from 2D through 16D.</div></div><div style="text-align:right"><a class="btn" id="dimLink" href="/dimensions">Open Dimension Control</a></div></div>
+
+<h2>Character studio</h2>
+<div class="panel"><b>DJ Reptar + Rugrats Reptar</b><div class="small">Two independent character overlays with separate movement, glow, gradient and stage controls. Open the character control room to configure them.</div><div style="margin-top:12px"><a class="btn" href="/mascots">Open BGS Reptar Character Studio</a> <a class="btn" href="/overlay/djreptar" target="_blank">DJ Reptar</a> <a class="btn" href="/overlay/rugratsreptar" target="_blank">Rugrats Reptar</a></div></div>
 
 <h2>Sources</h2>
 <div class="cols"><div class="panel" id="srcPanel"></div><div class="panel">
@@ -67,6 +74,12 @@ input[type=text],input[type=password],select{width:100%;background:#0b0d14;color
  <div id="pcAudio" class="small" style="margin-top:8px">Checking…</div></div>
 </div><div id="toast"></div>
 <script>
+function fillFonts(){const sel=$('oFont');if(!window.BGS_FONTS||sel.options.length>1)return;const mk=(label,list)=>{const g=document.createElement('optgroup');g.label=label;list.forEach(f=>{const o=document.createElement('option');o.value=f.id;o.textContent=f.family;o.style.fontFamily="'"+f.family+"', Inter";g.appendChild(o)});sel.appendChild(g)};
+ mk('Built-in fonts',BGS_FONTS.builtin);mk("Tevin's custom fonts ("+BGS_FONTS.custom.length+")",BGS_FONTS.custom);
+ sel.value=(CFG&&CFG.overlay&&CFG.overlay.font)||'';if(sel.selectedIndex<0)sel.value='';showFontPrev()}
+function showFontPrev(){const f=window.BGS_FONTS&&BGS_FONTS.find($('oFont').value);$('fontPrev').style.fontFamily=f?"'"+f.family+"', Inter":'';$('fontPrev').textContent=f?f.family+' — Now Playing Title':'Overlay default (built-in fonts)'}
+document.addEventListener('DOMContentLoaded',()=>{$('oFont').onchange=showFontPrev});
+
 const $=id=>document.getElementById(id);const toast=m=>{const t=$('toast');t.textContent=m;t.classList.add('on');setTimeout(()=>t.classList.remove('on'),2200)};
 const OV=[
 ['card','Neon Card','Rotating neon edge, glass, album-art glow, light-sweep on track change.',640,240],
@@ -128,11 +141,12 @@ function renderSources(){const pr=CFG.priority.slice();$('srcPanel').innerHTML='
 async function mv(i,d){const p=CFG.priority.slice(),j=i+d;if(j<0||j>=p.length)return;[p[i],p[j]]=[p[j],p[i]];CFG=await api('/api/config',{priority:p});renderSources()}
 async function load(){CFG=await api('/api/config');INFO=await api('/api/info');$('ver').textContent='v'+INFO.version;
  $('oTheme').value=CFG.overlay.theme;$('oColors').value=CFG.overlay.colors;$('oBeat').value=CFG.overlay.beat;$('oPause').value=CFG.overlay.pauseHideSec;$('oBadge').value=String(CFG.overlay.badge);
+ fillFonts();
  $('lfUser').value=CFG.sources.lastfm.username;$('lfKey').value=CFG.sources.lastfm.apiKey;$('spId').value=CFG.sources.spotify.clientId;$('ignore').value=(CFG.sources.smtc.ignoreApps||[]).join(', ');$('clean').value=String(CFG.cleanTitles);
  $('redir').textContent=INFO.spotifyRedirect;
  $('ips').innerHTML=INFO.ips.length?INFO.ips.map(i=>`<div><code>${i.address}:${INFO.port}</code> <span class="small">(${i.name})</span></div>`).join(''):'<div class="small">No network found.</div>';
  buildGrid();renderSources()}
-$('saveOv').onclick=async()=>{CFG=await api('/api/config',{overlay:{theme:$('oTheme').value,colors:$('oColors').value,beat:$('oBeat').value,pauseHideSec:Number($('oPause').value)||0,badge:$('oBadge').value==='true'}});toast('Overlay defaults saved')};
+$('saveOv').onclick=async()=>{CFG=await api('/api/config',{overlay:{theme:$('oTheme').value,colors:$('oColors').value,beat:$('oBeat').value,pauseHideSec:Number($('oPause').value)||0,badge:$('oBadge').value==='true',font:$('oFont').value}});toast('Overlay defaults saved')};
 $('saveGen').onclick=async()=>{CFG=await api('/api/config',{mode:$('mode').value,cleanTitles:$('clean').value==='true',sources:{smtc:{ignoreApps:$('ignore').value.split(',').map(s=>s.trim()).filter(Boolean)}}});toast('Saved')};
 $('lfSave').onclick=async()=>{CFG=await api('/api/config',{sources:{lastfm:{enabled:true,username:$('lfUser').value.trim(),apiKey:$('lfKey').value.trim()}}});toast('Last.fm saved');renderSources()};
 $('spConn').onclick=async()=>{const r=await api('/api/spotify/connect',{clientId:$('spId').value.trim()});if(r.error){$('spMsg').textContent=r.error;return}location.href=r.url};

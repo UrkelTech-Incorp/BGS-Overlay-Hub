@@ -2,7 +2,7 @@
 **BGS || Aurasonic || Visual Core** · Blu-BGS Studios
 
 Your own "now playing" overlays for OBS, replacing the third-party music.omegadev.xyz one.
-39 styles (the original 15, the 13-style **Depth pack** of 3D overlays, the 4-style **Time Echo pack**, the 6-style **Time Echo II** scenes and **39 Divino Cat**), all transparent, all reading the same live song info. The song can come from:
+39 music visualizers (the original 15, the 13-style **Depth pack** of 3D overlays, the 4-style **Time Echo pack**, the 6-style **Time Echo II** scenes and **Divino Cat**), plus two separate Reptar character overlays, all transparent, all reading the same live song info. The song can come from:
 
 | # | Source | How it works |
 |---|--------|--------------|
@@ -135,7 +135,23 @@ Built from Tevin's third batch of "Time Echo" concept images, on the same dimens
 
 **How the dancers move (35-38):** they play the same recorded motion capture as Neon Suit and Electric Duo (`public/mocap/clips.json`), but the live FFT drives it (`public/lib/echo-dance.js`): loudness decides how much they dance (silence = they ease into a standing pose and stop), the tempo sets how fast the moves play, bass gives a knee bounce on every beat plus hops and turns on kicks, mids swing the arms, and treble flicks the wrists and head (plus sparks, glints or lightning branches). They change dance every 16 beats and on every new song. The echo trails redraw the dancers' real poses from a moment ago. Since v1.5.3, 36-38 draw lit, volumetric human bodies on the moving skeleton (`public/lib/echo-body.js`): a seamless body (shoulders, chest or bust, waist, hips, glutes, muscle-shaped arms and legs), a head with skull, jaw and face, hair that swings behind the motion, hands with fingers and a thumb, bare feet or sneakers, lit from inside with rim light and a soft glow, plus face, anatomy or clothing lines. The current dancer hides the ghosts behind it so the pose stays clean. Since v1.5.4, 37 and 38 paint a solid, shaded body: every part has a material (jacket, pants, sneakers, skin, hair, or light) and is shaded like a cylinder or sphere toward a key light, back to front, so arms and legs in front read in 3D. On a slow PC the engine's automatic quality step-down drops the outer glow and the wide soft rim.
 
-## Divino Cat (39), new in v1.6.0, plush 3D since v1.6.1
+## Reptar Character Studio (v1.6.3)
+
+The Reptar characters are an additional character collection and do not change the original 39 music visualizers or replace Divino Cat.
+
+| Character | Identity | Overlay URL |
+|---|---|---|
+| DJ Reptar | Original BGS dinosaur DJ with streetwear, headphones, shades, chain details, animated dance gestures and audio-reactive stage lighting | `/overlay/djreptar` |
+| Rugrats Reptar | Separate classic green cartoon dinosaur interpretation with playful stomps, arm waves and expressive roaring poses | `/overlay/rugratsreptar` |
+
+Open `/mascots` for the Reptar Character Studio. Each character has independent controls for movement intensity, dance speed, glow strength, gradient palette, visibility, name label and stage lighting. Settings are stored in `data/reptar-mascots.json` through the loopback-only `POST /api/mascots` endpoint. `GET /api/mascots` exposes the current display settings to the overlays. The two overlays listen to the Hub's audio WebSocket and react to incoming audio frames. They are additional routes, not entries in the original 39-item visualizer gallery.
+
+OBS URLs:
+- `http://localhost:7788/overlay/djreptar`
+- `http://localhost:7788/overlay/rugratsreptar`
+- Control room: `http://localhost:7788/mascots`
+
+## Divino Cat (39), new in v1.6.0, plush 3D since v1.6.1, motion and spectrum polish in v1.6.2
 
 Made from Tevin's "Divino!!" clip: the fluffy white cartoon cat dances alone on a glossy black floor that mirrors it.
 

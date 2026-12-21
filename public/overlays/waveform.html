@@ -23,7 +23,7 @@ canvas{position:absolute;left:0;top:0;width:960px;height:340px}
   <div class="meta"><div class="k"><span>NOW PLAYING</span><span class="badge" id="badge"></span></div><div class="title mq-box" id="title"></div><div class="artist mq-box" id="artist"></div></div></div>
  <div class="t"><span id="cur"></span> / <span id="dur"></span></div>
 </div></div>
-<script src="/lib/hub.js"></script><script>
+<script src="/lib/hub.js"></script><script src="/lib/bgs-fonts.js"></script><script>
 const $=BGS.$;BGS.bindProgress({cur:$('cur'),dur:$('dur')});
 const cv=$('cv'),cx=cv.getContext('2d'),gl=$('glow'),gx=gl.getContext('2d');
 const N=112,X0=28,X1=932,BASE=296,MAXH=182;
