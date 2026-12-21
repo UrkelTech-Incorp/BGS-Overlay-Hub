@@ -33,8 +33,16 @@ const DESCRIPTIONS = {
   '15D': 'Immersive presence and spatial staging.',
   '16D': 'Configurable cross-dimension orchestration / user-defined combinations.',
 };
-// Starter status: 2D, 4D, 5D, 6D = documented engine-baseline layers; the rest experimental.
-const STATUS = Object.fromEntries(DIMENSIONS.map((d) => [d, ['2D', '4D', '5D', '6D'].includes(d) ? 'engine-baseline' : 'experimental']));
+// Every tier 2D..16D is supported: /lib/bgs-dimensions.js renders a dedicated visual layer for each one
+// (plus the renderer integrations: three.js depth for 3D, dimension engine for 4D/5D/6D).
+const STATUS = Object.fromEntries(DIMENSIONS.map((d) => [d, 'supported']));
+// Effect key of the visual layer each tier renders in every overlay (see EFFECTS in /lib/bgs-dimensions.js).
+const EFFECTS = {
+  '2D': 'foundation-frame', '2.5D': 'parallax-depth', '3D': 'volumetric-perspective-grid', '4D': 'time-echo-trails',
+  '5D': 'music-awareness-spectrum', '6D': 'phase-light-sweep', '7D': 'wireframe-lattice', '8D': 'orbital-halo-rings',
+  '9D': 'tesseract-projection', '10D': 'quantum-particle-field', '11D': 'harmonic-interference-grid', '12D': 'prism-kaleidoscope',
+  '13D': 'plasma-energy-arcs', '14D': 'vortex-warp-ring', '15D': 'supernova-pulse-bursts', '16D': 'omni-convergence-singularity',
+};
 
 // Visualizers built on the shared BGS Dimension Engine (4D/5D/6D implemented, switched with ?d4=0 ?d5=0 ?d6=0).
 const ENGINE_VISUALIZERS = ['echocard', 'echowave', 'echoburst', 'echovinyl', 'echostage', 'echocity', 'echosunset', 'echoholo', 'echoline', 'echolight', 'divinocat', 'pulse'];
@@ -42,15 +50,11 @@ const ENGINE_VISUALIZERS = ['echocard', 'echowave', 'echoburst', 'echovinyl', 'e
 const DEPTH_3D = ['fiber', 'ember', 'cube', 'cloud', 'hologram', 'shadow', 'city', 'orbit', 'led', 'metal', 'aurora', 'shards', 'flow'];
 
 /**
- * Capability of one dimension layer on one visualizer: 'supported' | 'experimental' | 'unavailable'.
- * Conservative on purpose (handoff: never label Supported until renderer integration and tests pass).
+ * Capability of one dimension layer on one visualizer: always 'supported'.
+ * Every tier renders its own visual layer on every overlay (shared FX canvas in /lib/bgs-dimensions.js).
  */
 function capability(id, d) {
-  if (d === '2D') return 'supported';
-  const engine = ENGINE_VISUALIZERS.includes(id);
-  if (d === '4D' || d === '5D' || d === '6D') return engine && id !== 'pulse' ? 'supported' : 'experimental';
-  if (d === '3D') return DEPTH_3D.includes(id) ? 'supported' : 'experimental';
-  return 'experimental';
+  return DIMENSIONS.includes(d) ? 'supported' : 'unavailable';
 }
 
 const order = (list) => DIMENSIONS.filter((d) => list.includes(d));
@@ -147,7 +151,7 @@ class DimensionStore {
   }
   catalog() {
     return {
-      visualizers: this.ids.slice(), dimensions: DIMENSIONS.slice(), status: { ...STATUS }, labels: { ...LABELS }, descriptions: { ...DESCRIPTIONS },
+      visualizers: this.ids.slice(), dimensions: DIMENSIONS.slice(), status: { ...STATUS }, labels: { ...LABELS }, descriptions: { ...DESCRIPTIONS }, effects: { ...EFFECTS },
       capabilities: Object.fromEntries(this.ids.map((id) => [id, Object.fromEntries(DIMENSIONS.map((d) => [d, capability(id, d)]))])),
       defaults: defaults(this.ids).visualizers,
     };
@@ -158,4 +162,4 @@ class DimensionStore {
     return { visualizer: id, enabledDimensions: e.enabledDimensions.slice(), updatedAt: e.updatedAt, customized: e.updatedAt !== null, dimensions: DIMENSIONS.slice() };
   }
 }
-module.exports = { DimensionStore, DIMENSIONS, LABELS, STATUS, capability, defaults, ENGINE_VISUALIZERS };
+module.exports = { DimensionStore, DIMENSIONS, LABELS, STATUS, EFFECTS, capability, defaults, ENGINE_VISUALIZERS };

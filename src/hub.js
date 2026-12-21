@@ -17,7 +17,7 @@ const { PcAudioSource } = require('./sources/pcaudio');
 const { AudioArbiter } = require('./audio/arbiter');
 const { sampleTrack } = require('./sources/mock');
 
-const VERSION = '1.6.3';
+const VERSION = '1.6.4';
 const PUBLIC = path.join(__dirname, '..', 'public');
 const OVERLAYS = ['card', 'chrome', 'vinyl', 'spectrum', 'glitch', 'minimal', 'pulse', 'ticker', 'splash', 'waveform', 'drip', 'hex', 'warp', 'suit', 'duo',
   // Depth pack: 13 3D styles (public/lib/fx.js + depth3d.js)
@@ -30,6 +30,8 @@ const OVERLAYS = ['card', 'chrome', 'vinyl', 'spectrum', 'glitch', 'minimal', 'p
   'divinocat'];
 // Reptar character overlays (v1.6.3): extra routes, not part of the 39-visualizer gallery / dimension catalog.
 const MASCOT_OVERLAYS = ['djreptar', 'rugratsreptar'];
+// Every overlay that has its own dimension stack (39 gallery visualizers + 2 Reptar character overlays).
+const DIMENSION_VISUALIZERS = OVERLAYS.concat(MASCOT_OVERLAYS);
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.woff2': 'font/woff2', '.ttf': 'font/ttf', '.otf': 'font/otf', '.svg': 'image/svg+xml', '.png': 'image/png', '.json': 'application/json', '.ico': 'image/x-icon', '.glb': 'model/gltf-binary', '.mp4': 'video/mp4' };
 
 // "Local" = the request comes from this very PC (loopback, or one of this PC's own addresses).
@@ -66,7 +68,7 @@ function createHub(opts = {}) {
   const getCfg = () => cfg.get();
   // Per-visualizer dimension stacks (BGS Dimension Selector). Stored next to config.json in data/; in memory only when config is disabled.
   const dimsFile = opts.dimensionsFile !== undefined ? opts.dimensionsFile : (cfg.file ? path.join(path.dirname(cfg.file), 'visualizer-dimensions.json') : null);
-  const dims = new DimensionStore(dimsFile, OVERLAYS);
+  const dims = new DimensionStore(dimsFile, DIMENSION_VISUALIZERS);
   const log = opts.log || ((...a) => console.log(...a));
 
   let current = null;          // last broadcast state
@@ -189,6 +191,8 @@ function createHub(opts = {}) {
     const raw = JSON.stringify(obj);
     wss.clients.forEach((c) => { if (c.readyState === WebSocket.OPEN && (!filter || filter(c))) c.send(raw); });
   }
+  // Push saved dimension stacks to every open overlay (the runtime also polls every 3 s as a fallback).
+  const broadcastDimensions = () => { try { broadcast({ type: 'dimensions', at: Date.now(), visualizers: dims.all().visualizers }); } catch { /* ignore */ } };
   const heartbeat = () => { if (current) recalc(true); };
 
   // ---- WebSocket: overlays, Aurasonic phone, testers -------------------------
@@ -281,7 +285,7 @@ function createHub(opts = {}) {
       }
       if (p.startsWith('/overlay/')) {
         const name = p.slice(9).replace(/\/$/, '');
-        if (MASCOT_OVERLAYS.includes(name)) return sendFile(res, path.join(PUBLIC, 'overlays', name + '.html'));
+        if (MASCOT_OVERLAYS.includes(name)) return sendOverlay(res, name); // Reptar overlays get the dimension stack + runtime too
         if (!OVERLAYS.includes(name)) { res.writeHead(404); return res.end('Unknown overlay'); }
         return sendOverlay(res, name);
       }
@@ -307,6 +311,7 @@ function createHub(opts = {}) {
         if (!needLocal(req, res)) return;
         const b = await readBody(req);
         const r = dims.copy(String(b.from || ''), b.to);
+        if (!r.error) broadcastDimensions();
         return json(res, r.error ? r.code : 200, r);
       }
       {
@@ -319,11 +324,13 @@ function createHub(opts = {}) {
             if (!needLocal(req, res)) return;
             const b = await readBody(req);
             const r = dims.set(id, b.enabledDimensions);
+            if (!r.error) broadcastDimensions();
             return json(res, r.error ? r.code : 200, r);
           }
           if ((req.method === 'POST' || req.method === 'DELETE') && dm[2]) {
             if (!needLocal(req, res)) return;
             const r = dims.reset(id);
+            if (!r.error) broadcastDimensions();
             return json(res, r.error ? r.code : 200, r);
           }
         }
@@ -415,4 +422,4 @@ function createHub(opts = {}) {
     recalc, buildState, port: port0, getState: () => current,
   };
 }
-module.exports = { createHub, OVERLAYS, lanIPs, VERSION };
+module.exports = { createHub, OVERLAYS, MASCOT_OVERLAYS, DIMENSION_VISUALIZERS, lanIPs, VERSION };

@@ -7,7 +7,7 @@ const { createHub, OVERLAYS, VERSION } = require('../src/hub');
 
 test('Reptar character studio adds two independent overlays without changing the 39-overlay gallery', async () => {
   assert.equal(OVERLAYS.length, 39);
-  assert.equal(VERSION, '1.6.3');
+  assert.equal(VERSION, '1.6.4');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bgs-reptar-'));
   const root = path.join(__dirname, '..');
   const config = path.join(dir, 'config.json');
