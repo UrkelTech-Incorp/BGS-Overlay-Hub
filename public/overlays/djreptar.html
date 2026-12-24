@@ -1,5 +1,547 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>BGS DJ Reptar</title><style>
-*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent}body{--glow:.78;--motion:1;--c1:#31e8f4;--c2:#b477ff;--c3:#ff4bc7}.stage{position:absolute;inset:0;display:grid;place-items:center;isolation:isolate}.halo{position:absolute;width:min(65vw,65vh);aspect-ratio:1;border-radius:50%;background:conic-gradient(from 0deg,var(--c1),var(--c2),var(--c3),var(--c1));filter:blur(70px);opacity:calc(var(--glow)*.23);animation:spin 14s linear infinite}.floor{position:absolute;bottom:10%;width:70%;height:10%;background:radial-gradient(ellipse, color-mix(in srgb,var(--c1) 42%,transparent),transparent 68%);filter:blur(18px)}.reptar{position:relative;width:min(78vw,76vh);height:min(78vw,76vh);overflow:visible;filter:drop-shadow(0 0 15px color-mix(in srgb,var(--c1) calc(var(--glow)*1%),transparent))}.body{transform-origin:50% 78%;animation:groove calc(1.8s / var(--motion)) ease-in-out infinite}.head{transform-origin:50% 48%;animation:headbob calc(1.2s / var(--motion)) ease-in-out infinite}.armL{transform-origin:35% 58%;animation:armL calc(1.3s / var(--motion)) ease-in-out infinite}.armR{transform-origin:67% 58%;animation:armR calc(1.1s / var(--motion)) ease-in-out infinite}.tail{transform-origin:80% 74%;animation:tail .8s ease-in-out infinite alternate}.name{position:absolute;bottom:5%;font:900 clamp(16px,3vw,38px)/1.1 system-ui;letter-spacing:.15em;color:white;text-shadow:0 0 12px var(--c1),0 0 28px var(--c2);opacity:1}.eq{position:absolute;bottom:0;display:flex;gap:5px;height:8%;align-items:end;opacity:.8}.eq i{width:5px;height:25%;border-radius:8px;background:linear-gradient(var(--c1),var(--c2),var(--c3));animation:bars .6s ease-in-out infinite alternate}.eq i:nth-child(3n){animation-delay:-.3s}.eq i:nth-child(2n){animation-delay:-.15s}@keyframes groove{0%,100%{transform:translateY(0) rotate(-1deg) scale(1)}50%{transform:translateY(-2.2%) rotate(1.5deg) scale(1.025, .985)}}@keyframes headbob{0%,100%{transform:rotate(-2deg)}50%{transform:rotate(3deg) translateY(-1%)}}@keyframes armL{0%,100%{transform:rotate(7deg)}50%{transform:rotate(-24deg)}}@keyframes armR{0%,100%{transform:rotate(-12deg)}50%{transform:rotate(27deg)}}@keyframes tail{to{transform:rotate(12deg)}}@keyframes spin{to{transform:rotate(360deg)}}@keyframes bars{to{height:95%}}body[data-gradient="prism"]{--c1:#44f2e5;--c2:#a35cff;--c3:#ff4ac8}body[data-gradient="purple"]{--c1:#a98cff;--c2:#f052c7;--c3:#62d8ff}body[data-gradient="gold"]{--c1:#fff0bd;--c2:#d5a64e;--c3:#e8e2d5}body[data-gradient="classic"]{--c1:#73f14d;--c2:#19b7a2;--c3:#f3b84b}body.no-stage .halo,body.no-stage .floor,body.no-stage .eq{display:none}body.no-name .name{display:none}body.disabled .stage{display:none}@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important}}
-</style><link rel="stylesheet" href="/fonts/bgs-custom-fonts.css"><style>.name{font-family:var(--bgs-font,system-ui)}</style></head><body><main class="stage"><div class="halo"></div><div class="floor"></div><svg class="reptar" viewBox="0 0 600 600" role="img" aria-label="DJ Reptar, original BGS dinosaur DJ mascot"><defs><linearGradient id="skin" x2="1" y2="1"><stop stop-color="#b8ff69"/><stop offset=".48" stop-color="#39c84b"/><stop offset="1" stop-color="#087c50"/></linearGradient><linearGradient id="hood" x2="1" y2="1"><stop stop-color="#252c43"/><stop offset="1" stop-color="#070a14"/></linearGradient><linearGradient id="chrome"><stop stop-color="#fff"/><stop offset=".35" stop-color="#8b9bad"/><stop offset=".65" stop-color="#f4f8ff"/><stop offset="1" stop-color="#66778e"/></linearGradient></defs><g class="body"><path class="tail" d="M410 405 Q520 390 535 470 Q490 450 462 500 Q490 420 405 448" fill="url(#skin)" stroke="#075b46" stroke-width="9"/><path d="M205 126 L230 66 L262 125 L292 48 L321 126 L352 67 L377 145" fill="#12a77d" stroke="#075b46" stroke-width="10"/><path d="M175 330 Q150 420 190 510 Q300 560 410 505 Q450 415 410 330Z" fill="url(#hood)" stroke="#050812" stroke-width="12"/><path d="M210 390 L390 390 L370 510 L230 510Z" fill="#10192a"/><path d="M240 430 L360 430" stroke="#e4bd6d" stroke-width="7"/><text x="300" y="476" text-anchor="middle" fill="#f4d58d" font-size="37" font-weight="900">BGS</text><g class="head"><path d="M130 190 Q140 85 300 88 Q468 84 480 210 L455 315 Q420 370 300 370 Q180 370 150 310Z" fill="url(#skin)" stroke="#075b46" stroke-width="12"/><path d="M160 175 L185 103 L222 150 L246 78 L276 145 L305 75 L340 147 L376 94 L396 170" fill="#0da477" stroke="#075b46" stroke-width="9"/><ellipse cx="225" cy="237" rx="45" ry="37" fill="#f5f1d7"/><ellipse cx="375" cy="237" rx="45" ry="37" fill="#f5f1d7"/><ellipse cx="238" cy="239" rx="17" ry="23" fill="#111827"/><ellipse cx="362" cy="239" rx="17" ry="23" fill="#111827"/><path d="M155 212 Q300 175 445 212 L430 270 Q300 245 170 270Z" fill="#101725" stroke="url(#chrome)" stroke-width="9"/><path d="M178 223 L414 223" stroke="#35e5f3" stroke-width="6"/><path d="M280 288 Q300 270 320 288 Q314 310 300 310 Q286 310 280 288" fill="#075b46"/><path d="M225 322 Q300 355 375 322" fill="none" stroke="#075b46" stroke-width="10" stroke-linecap="round"/><path d="M262 326 L338 326 L330 346 L270 346Z" fill="#fff"/></g><g class="armL"><path d="M190 355 Q120 350 88 400 L75 450 Q105 477 142 450 L225 405Z" fill="url(#skin)" stroke="#075b46" stroke-width="11"/><path d="M93 427 Q43 400 39 433 Q35 460 78 466 Q49 485 75 501 Q107 507 121 467" fill="#58d94b" stroke="#075b46" stroke-width="8"/></g><g class="armR"><path d="M410 355 Q475 348 505 400 L520 445 Q495 477 462 450 L378 405Z" fill="url(#skin)" stroke="#075b46" stroke-width="11"/><path d="M508 420 Q550 390 563 422 Q570 451 530 466 Q558 480 535 500 Q504 505 490 467" fill="#58d94b" stroke="#075b46" stroke-width="8"/></g><path d="M222 500 L212 552 L270 552 L280 505 M325 505 L335 552 L393 552 L380 500" fill="#172137" stroke="#050812" stroke-width="9"/><path d="M205 548 L280 548 L282 570 L198 570Z M330 548 L402 548 L412 570 L330 570Z" fill="url(#chrome)" stroke="#202a3b" stroke-width="7"/></g><path d="M245 365 Q300 390 355 365 L350 382 Q300 410 250 382Z" fill="none" stroke="url(#chrome)" stroke-width="10"/><circle cx="300" cy="391" r="12" fill="#e7c47c" stroke="#fff" stroke-width="3"/></svg><div class="eq" id="eq"></div><div class="name title">DJ REPTAR</div></main><script>
-const eq=document.getElementById('eq');for(let i=0;i<36;i++){const e=document.createElement('i');e.style.animationDelay=(-Math.random()*.7)+'s';eq.append(e)}let audio={level:0,bass:0,beat:false};function connect(){const ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws');ws.onmessage=e=>{try{const m=JSON.parse(e.data);if(m.type==='audio')audio=m}catch{}};ws.onclose=()=>setTimeout(connect,1800)}connect();fetch('/api/mascots').then(r=>r.json()).then(j=>{const c=j.characters.djreptar;if(!c)return;document.body.style.setProperty('--glow',c.glow/100);document.body.style.setProperty('--motion',c.danceSpeed);document.body.dataset.gradient=c.gradient;if(!c.showName)document.body.classList.add('no-name');if(!c.showStage)document.body.classList.add('no-stage');if(!c.enabled)document.body.classList.add('disabled');document.querySelector('.body').style.animationDuration=(1.8/(c.danceSpeed*(.65+c.intensity/280)))+'s'}).catch(()=>{});setInterval(()=>{const v=Math.max(.25,Math.min(1.7,.65+audio.level*.65+(audio.beat?.35:0)));document.querySelector('.stage').style.transform=`scale(${1+v*.012})`;eq.style.opacity=.3+v*.5},90);
-</script><script src="/lib/bgs-fonts.js"></script><script>(function(){function go(){if(!window.BGS_FONTS)return;if(new URLSearchParams(location.search).has('font'))return BGS_FONTS.apply();fetch('/api/config').then(function(r){return r.json()}).then(function(c){window.BGS=window.BGS||{};BGS.defaults=(c&&c.overlay)||{};BGS_FONTS.apply()}).catch(function(){})}if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',go);else go()})();</script></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BGS DJ Reptar</title>
+<link rel="stylesheet" href="/fonts/bgs-custom-fonts.css">
+<style>
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: transparent;
+  }
+  body {
+    --glow: 0.78;
+    --motion: 1;
+    --intensity: 0.72;
+    --beat: 0;
+    --level: 0.35;
+    --c1: #31e8f4;
+    --c2: #9b5cff;
+    --c3: #ff3ec8;
+    --gold: #f6cf6b;
+    --gold2: #b98223;
+  }
+  body[data-gradient="prism"]   { --c1: #44f2e5; --c2: #a35cff; --c3: #ff4ac8; }
+  body[data-gradient="purple"]  { --c1: #a98cff; --c2: #f052c7; --c3: #62d8ff; }
+  body[data-gradient="gold"]    { --c1: #fff0bd; --c2: #d5a64e; --c3: #ff9d3b; }
+  body[data-gradient="classic"] { --c1: #73f14d; --c2: #19b7a2; --c3: #ff8c2a; }
+
+  .stage {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    isolation: isolate;
+    pointer-events: none;
+  }
+
+  /* Ambient club backlight behind DJ Reptar */
+  .halo {
+    position: absolute;
+    width: min(62vw, 72vh);
+    aspect-ratio: 1;
+    top: 4%;
+    border-radius: 50%;
+    background: conic-gradient(from 0deg, var(--c1), var(--c2), var(--c3), var(--c1));
+    filter: blur(68px);
+    opacity: calc(var(--glow) * (0.24 + var(--level) * 0.16));
+    animation: spin 16s linear infinite;
+    z-index: 0;
+  }
+
+  .floor {
+    position: absolute;
+    bottom: 8%;
+    width: min(76vw, 96vh);
+    height: 11%;
+    border-radius: 50%;
+    background: radial-gradient(
+      ellipse at center,
+      color-mix(in srgb, var(--c1) 46%, transparent) 0%,
+      color-mix(in srgb, var(--c3) 26%, transparent) 48%,
+      transparent 74%
+    );
+    filter: blur(22px);
+    opacity: calc(var(--glow) * 0.85);
+    z-index: 0;
+  }
+
+  /* Main mascot + turntable + footer rig */
+  .rig {
+    position: relative;
+    z-index: 2;
+    width: min(86vw, 114vh);
+    height: min(94vh, 66vw);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    padding-bottom: 1.4vh;
+  }
+
+  /* Character layer */
+  .character-wrap {
+    position: relative;
+    width: 62%;
+    max-height: 70%;
+    margin-bottom: -5.8%;
+    z-index: 2;
+    display: flex;
+    justify-content: center;
+    align-items: flex-end;
+    transform-origin: 50% 90%;
+    will-change: transform, filter;
+    animation: djGroove calc(1.7s / var(--motion)) ease-in-out infinite;
+  }
+
+  .mascot-img {
+    display: block;
+    width: 100%;
+    height: auto;
+    max-height: 68vh;
+    object-fit: contain;
+    user-select: none;
+    -webkit-user-drag: none;
+    filter:
+      drop-shadow(0 0 calc(10px + var(--glow) * 14px) color-mix(in srgb, var(--c1) 55%, transparent))
+      drop-shadow(0 8px 20px rgba(0, 0, 0, 0.65));
+  }
+
+  /* Subtle beat flash rim behind character */
+  .beat-ring {
+    position: absolute;
+    inset: 8% 12% 14% 12%;
+    border-radius: 50%;
+    background: radial-gradient(circle, color-mix(in srgb, var(--c1) 30%, transparent), transparent 68%);
+    opacity: calc(var(--beat) * var(--glow) * 0.65);
+    filter: blur(22px);
+    z-index: -1;
+    transition: opacity 90ms linear;
+  }
+
+  /* Turntable & DJ controller deck layer */
+  .deck-wrap {
+    position: relative;
+    width: 96%;
+    z-index: 4;
+    filter:
+      drop-shadow(0 0 calc(8px + var(--glow) * 10px) color-mix(in srgb, var(--c1) 42%, transparent))
+      drop-shadow(0 12px 24px rgba(0, 0, 0, 0.78));
+  }
+  .deck-svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    overflow: visible;
+  }
+
+  .platter-spin {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: spin calc(3.2s / var(--motion)) linear infinite;
+  }
+  .platter-spin.rev {
+    animation-duration: calc(2.8s / var(--motion));
+    animation-direction: reverse;
+  }
+
+  .crossfader-knob {
+    animation: faderSlide calc(2.6s / var(--motion)) ease-in-out infinite alternate;
+  }
+
+  .pad-led {
+    transition: opacity 90ms linear, filter 90ms linear;
+  }
+
+  /* Clean bottom bar: EQ left | DJ REPTAR title | EQ right — zero overlap */
+  .footer-bar {
+    position: relative;
+    z-index: 5;
+    width: 92%;
+    margin-top: clamp(6px, 1.3vh, 14px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: clamp(12px, 2.2vw, 28px);
+    min-height: clamp(28px, 5.2vh, 48px);
+  }
+
+  .eq {
+    display: flex;
+    align-items: flex-end;
+    gap: clamp(3px, 0.45vw, 6px);
+    height: clamp(28px, 4.6vh, 42px);
+    opacity: calc(0.55 + var(--glow) * 0.4);
+  }
+  .eq i {
+    display: block;
+    width: clamp(4px, 0.48vw, 6px);
+    height: 28%;
+    border-radius: 6px;
+    background: linear-gradient(180deg, var(--c1), var(--c2) 55%, var(--c3));
+    box-shadow: 0 0 8px color-mix(in srgb, var(--c1) 60%, transparent);
+    transition: height 85ms ease-out;
+  }
+
+  .name {
+    flex: 0 0 auto;
+    font-family: var(--bgs-font, system-ui, -apple-system, sans-serif);
+    font-weight: 900;
+    font-size: clamp(18px, 3.1vw, 40px);
+    line-height: 1;
+    letter-spacing: 0.16em;
+    color: #ffffff;
+    text-transform: uppercase;
+    white-space: nowrap;
+    padding: 0 4px;
+    text-shadow:
+      0 2px 6px rgba(0, 0, 0, 0.85),
+      0 0 12px var(--c1),
+      0 0 26px var(--c2);
+  }
+
+  @keyframes djGroove {
+    0%, 100% { transform: translateY(0) rotate(-1.1deg) scale(1); }
+    25%      { transform: translateY(-1.8%) rotate(0.6deg) scale(1.015, 0.99); }
+    50%      { transform: translateY(-0.4%) rotate(1.3deg) scale(1.005); }
+    75%      { transform: translateY(-2.2%) rotate(-0.5deg) scale(1.02, 0.985); }
+  }
+  @keyframes spin {
+    to { transform: rotate(360deg); }
+  }
+  @keyframes faderSlide {
+    0%   { transform: translateX(-18px); }
+    100% { transform: translateX(18px); }
+  }
+
+  body.no-stage .halo,
+  body.no-stage .floor,
+  body.no-stage .eq { display: none; }
+  body.no-name .name { display: none; }
+  body.disabled .stage { display: none; }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *:before, *:after { animation: none !important; transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<main class="stage" id="stage">
+  <div class="halo"></div>
+  <div class="floor"></div>
+
+  <div class="rig" role="img" aria-label="DJ Reptar, BGS Studios dinosaur DJ mascot with orange spikes, BGS shield shades, neck headphones, neon-piped hoodie, Cuban link BGS chain, and glowing turntable deck">
+    <div class="character-wrap" id="charWrap">
+      <div class="beat-ring"></div>
+      <img class="mascot-img" src="/mascots/dj-reptar-mascot.png" alt="DJ Reptar" draggable="false">
+    </div>
+
+    <div class="deck-wrap" id="deckWrap">
+      <svg class="deck-svg" viewBox="0 0 920 185" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <defs>
+          <linearGradient id="deckBody" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#1c243a"/>
+            <stop offset="45%" stop-color="#0d1323"/>
+            <stop offset="100%" stop-color="#060811"/>
+          </linearGradient>
+          <linearGradient id="deckTop" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stop-color="#152238"/>
+            <stop offset="50%" stop-color="#1e2742"/>
+            <stop offset="100%" stop-color="#221738"/>
+          </linearGradient>
+          <linearGradient id="neonTrim" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stop-color="var(--c1)"/>
+            <stop offset="50%" stop-color="var(--c2)"/>
+            <stop offset="100%" stop-color="var(--c3)"/>
+          </linearGradient>
+          <linearGradient id="goldGrad" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#fff3b8"/>
+            <stop offset="45%" stop-color="#f2c453"/>
+            <stop offset="100%" stop-color="#a86d16"/>
+          </linearGradient>
+          <radialGradient id="vinylGrad" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stop-color="#283149"/>
+            <stop offset="32%" stop-color="#0d111e"/>
+            <stop offset="68%" stop-color="#1a2135"/>
+            <stop offset="100%" stop-color="#070a12"/>
+          </radialGradient>
+          <filter id="neonBlur" x="-20%" y="-20%" width="140%" height="140%">
+            <feGaussianBlur stdDeviation="3.2" result="b"/>
+            <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+          </filter>
+        </defs>
+
+        <!-- Main DJ controller trapezoidal chassis -->
+        <path d="M52 24 L868 24 L908 148 Q912 162 896 164 L24 164 Q8 162 12 148 Z" fill="url(#deckTop)" stroke="#2e3b5c" stroke-width="2.5"/>
+        <!-- Front bevel -->
+        <path d="M12 148 L908 148 L900 172 Q896 178 886 178 L34 178 Q24 178 20 172 Z" fill="url(#deckBody)" stroke="#1e2944" stroke-width="2"/>
+        <!-- Glowing neon perimeter rail -->
+        <path d="M52 24 L868 24 L908 148 L12 148 Z" fill="none" stroke="url(#neonTrim)" stroke-width="3.2" filter="url(#neonBlur)" opacity="0.92"/>
+        <line x1="26" y1="163" x2="894" y2="163" stroke="url(#neonTrim)" stroke-width="2.5" opacity="0.85"/>
+
+        <!-- LEFT TURNTABLE PLATTER -->
+        <g transform="translate(196, 88)">
+          <!-- Outer neon jog ring -->
+          <ellipse cx="0" cy="0" rx="134" ry="53" fill="#070b14" stroke="var(--c1)" stroke-width="4" filter="url(#neonBlur)"/>
+          <ellipse cx="0" cy="0" rx="124" ry="48" fill="url(#vinylGrad)" stroke="#2a3958" stroke-width="1.5"/>
+          <!-- Perspective-scaled spinning vinyl -->
+          <g transform="scale(1, 0.39)">
+            <g class="platter-spin">
+              <circle cx="0" cy="0" r="112" fill="none" stroke="rgba(49,232,244,0.28)" stroke-width="2" stroke-dasharray="18 10"/>
+              <circle cx="0" cy="0" r="94" fill="none" stroke="rgba(255,255,255,0.12)" stroke-width="1.5"/>
+              <circle cx="0" cy="0" r="76" fill="none" stroke="rgba(49,232,244,0.22)" stroke-width="1.8" stroke-dasharray="32 14"/>
+              <circle cx="0" cy="0" r="56" fill="none" stroke="rgba(255,255,255,0.14)" stroke-width="1.5"/>
+              <!-- Spinning glow sweep -->
+              <path d="M 0 -106 A 106 106 0 0 1 92 -52" fill="none" stroke="var(--c1)" stroke-width="7" stroke-linecap="round"/>
+              <path d="M 0 106 A 106 106 0 0 1 -92 52" fill="none" stroke="var(--c3)" stroke-width="6" stroke-linecap="round"/>
+              <circle cx="0" cy="0" r="34" fill="#10182b" stroke="url(#goldGrad)" stroke-width="3.5"/>
+              <line x1="0" y1="-30" x2="0" y2="-10" stroke="#fff" stroke-width="4" stroke-linecap="round"/>
+            </g>
+          </g>
+          <!-- Center spindle -->
+          <ellipse cx="0" cy="0" rx="8" ry="3.5" fill="url(#goldGrad)"/>
+        </g>
+
+        <!-- RIGHT TURNTABLE PLATTER -->
+        <g transform="translate(724, 88)">
+          <ellipse cx="0" cy="0" rx="134" ry="53" fill="#070b14" stroke="var(--c3)" stroke-width="4" filter="url(#neonBlur)"/>
+          <ellipse cx="0" cy="0" rx="124" ry="48" fill="url(#vinylGrad)" stroke="#3d2858" stroke-width="1.5"/>
+          <g transform="scale(1, 0.39)">
+            <g class="platter-spin rev">
+              <circle cx="0" cy="0" r="112" fill="none" stroke="rgba(255,62,200,0.32)" stroke-width="2" stroke-dasharray="18 10"/>
+              <circle cx="0" cy="0" r="94" fill="none" stroke="rgba(255,255,255,0.12)" stroke-width="1.5"/>
+              <circle cx="0" cy="0" r="76" fill="none" stroke="rgba(49,232,244,0.24)" stroke-width="1.8" stroke-dasharray="28 16"/>
+              <circle cx="0" cy="0" r="56" fill="none" stroke="rgba(255,255,255,0.14)" stroke-width="1.5"/>
+              <path d="M 0 -106 A 106 106 0 0 1 92 -52" fill="none" stroke="var(--c3)" stroke-width="7" stroke-linecap="round"/>
+              <path d="M 0 106 A 106 106 0 0 1 -92 52" fill="none" stroke="var(--c1)" stroke-width="6" stroke-linecap="round"/>
+              <circle cx="0" cy="0" r="34" fill="#10182b" stroke="url(#goldGrad)" stroke-width="3.5"/>
+              <line x1="0" y1="-30" x2="0" y2="-10" stroke="#fff" stroke-width="4" stroke-linecap="round"/>
+            </g>
+          </g>
+          <ellipse cx="0" cy="0" rx="8" ry="3.5" fill="url(#goldGrad)"/>
+        </g>
+
+        <!-- Pitch sliders flanking deck -->
+        <g opacity="0.9">
+          <rect x="44" y="48" width="12" height="78" rx="4" fill="#070a13" stroke="#2c3a59"/>
+          <rect x="41" y="76" width="18" height="10" rx="2" fill="var(--c1)"/>
+          <rect x="864" y="48" width="12" height="78" rx="4" fill="#070a13" stroke="#2c3a59"/>
+          <rect x="861" y="88" width="18" height="10" rx="2" fill="var(--c3)"/>
+        </g>
+
+        <!-- CENTER MIXER SECTION -->
+        <g transform="translate(352, 34)">
+          <rect x="0" y="0" width="216" height="104" rx="8" fill="#090e1c" stroke="#29385a" stroke-width="1.8"/>
+
+          <!-- Left & Right EQ Knobs -->
+          <g fill="#1b243b" stroke="#475b85" stroke-width="1.5">
+            <circle cx="28" cy="20" r="9"/><line x1="28" y1="20" x2="33" y2="14" stroke="var(--c1)" stroke-width="2"/>
+            <circle cx="28" cy="46" r="9"/><line x1="28" y1="46" x2="23" y2="40" stroke="var(--c1)" stroke-width="2"/>
+            <circle cx="28" cy="72" r="9"/><line x1="28" y1="72" x2="34" y2="70" stroke="var(--c1)" stroke-width="2"/>
+
+            <circle cx="188" cy="20" r="9"/><line x1="188" y1="20" x2="183" y2="14" stroke="var(--c3)" stroke-width="2"/>
+            <circle cx="188" cy="46" r="9"/><line x1="188" y1="46" x2="194" y2="42" stroke="var(--c3)" stroke-width="2"/>
+            <circle cx="188" cy="72" r="9"/><line x1="188" y1="72" x2="182" y2="69" stroke="var(--c3)" stroke-width="2"/>
+          </g>
+
+          <!-- Channel Faders -->
+          <rect x="58" y="16" width="6" height="62" rx="3" fill="#05070e" stroke="#263350"/>
+          <rect x="51" y="34" width="20" height="9" rx="2" fill="#e6f1ff" stroke="var(--c1)" stroke-width="1.2"/>
+
+          <rect x="152" y="16" width="6" height="62" rx="3" fill="#05070e" stroke="#263350"/>
+          <rect x="145" y="42" width="20" height="9" rx="2" fill="#e6f1ff" stroke="var(--c3)" stroke-width="1.2"/>
+
+          <!-- Live LED VU Meters (populated via JS) -->
+          <g id="vuL" transform="translate(86, 14)"></g>
+          <g id="vuR" transform="translate(116, 14)"></g>
+
+          <!-- Crossfader rail -->
+          <rect x="64" y="83" width="88" height="6" rx="3" fill="#04060c" stroke="#2c3d63"/>
+          <g class="crossfader-knob">
+            <rect x="98" y="78" width="20" height="16" rx="3" fill="url(#goldGrad)" stroke="#1b1407" stroke-width="1.2"/>
+            <line x1="108" y1="80" x2="108" y2="92" stroke="#1b1407" stroke-width="1.8"/>
+          </g>
+        </g>
+
+        <!-- Glowing Performance Pads -->
+        <g id="pads">
+          <rect class="pad-led" x="358" y="143" width="22" height="10" rx="2.5" fill="var(--c1)" opacity="0.85"/>
+          <rect class="pad-led" x="386" y="143" width="22" height="10" rx="2.5" fill="var(--c2)" opacity="0.75"/>
+          <rect class="pad-led" x="512" y="143" width="22" height="10" rx="2.5" fill="var(--c2)" opacity="0.75"/>
+          <rect class="pad-led" x="540" y="143" width="22" height="10" rx="2.5" fill="var(--c3)" opacity="0.85"/>
+        </g>
+
+        <!-- Center Front Gold BGS Crown Medallion -->
+        <g transform="translate(460, 160)">
+          <circle cx="0" cy="0" r="23" fill="#090d1a" stroke="url(#goldGrad)" stroke-width="3"/>
+          <circle cx="0" cy="0" r="18.5" fill="none" stroke="var(--c1)" stroke-width="1" opacity="0.55"/>
+          <!-- Crown -->
+          <path d="M-9 -5 L-11 -13 L-4 -8.5 L0 -15 L4 -8.5 L11 -13 L9 -5 Z" fill="url(#goldGrad)"/>
+          <!-- BGS text -->
+          <text x="0" y="10" text-anchor="middle" fill="url(#goldGrad)" font-family="system-ui, sans-serif" font-weight="900" font-size="13" letter-spacing="1">BGS</text>
+        </g>
+      </svg>
+    </div>
+
+    <div class="footer-bar">
+      <div class="eq eq-l" id="eqL" aria-hidden="true"></div>
+      <div class="name title">DJ REPTAR</div>
+      <div class="eq eq-r" id="eqR" aria-hidden="true"></div>
+    </div>
+  </div>
+</main>
+
+<script>
+(function () {
+  const eqL = document.getElementById('eqL');
+  const eqR = document.getElementById('eqR');
+  const barsL = [];
+  const barsR = [];
+  for (let i = 0; i < 14; i++) {
+    const bl = document.createElement('i');
+    const br = document.createElement('i');
+    eqL.appendChild(bl);
+    eqR.appendChild(br);
+    barsL.push(bl);
+    barsR.push(br);
+  }
+
+  // Build dual 8-segment LED VU meters in center mixer
+  const ns = 'http://www.w3.org/2000/svg';
+  const vuCols = [document.getElementById('vuL'), document.getElementById('vuR')];
+  const vuSegs = [[], []];
+  const segColors = ['#ff3ec8', '#ff6b35', '#f6cf6b', '#f6cf6b', '#31e8f4', '#31e8f4', '#56f57a', '#56f57a'];
+  vuCols.forEach((g, ci) => {
+    for (let s = 0; s < 8; s++) {
+      const r = document.createElementNS(ns, 'rect');
+      r.setAttribute('x', '0');
+      r.setAttribute('y', String(s * 8));
+      r.setAttribute('width', '14');
+      r.setAttribute('height', '5.5');
+      r.setAttribute('rx', '1.5');
+      r.setAttribute('fill', segColors[s]);
+      r.setAttribute('opacity', '0.18');
+      g.appendChild(r);
+      vuSegs[ci].push(r);
+    }
+  });
+
+  const pads = Array.from(document.querySelectorAll('.pad-led'));
+  const charWrap = document.getElementById('charWrap');
+  const stage = document.getElementById('stage');
+
+  let audio = { level: 0, bass: 0, beat: false };
+  let cfg = { intensity: 72, danceSpeed: 1, glow: 78, gradient: 'turquoise', showName: true, showStage: true, enabled: true };
+  let beatDecay = 0;
+  let tick = 0;
+
+  function applyConfig(c) {
+    if (!c) return;
+    cfg = Object.assign({}, cfg, c);
+    document.body.style.setProperty('--glow', (cfg.glow ?? 78) / 100);
+    document.body.style.setProperty('--motion', Math.max(0.4, cfg.danceSpeed ?? 1));
+    document.body.style.setProperty('--intensity', (cfg.intensity ?? 72) / 100);
+    document.body.dataset.gradient = cfg.gradient || 'turquoise';
+    document.body.classList.toggle('no-name', cfg.showName === false);
+    document.body.classList.toggle('no-stage', cfg.showStage === false);
+    document.body.classList.toggle('disabled', cfg.enabled === false);
+    const dur = 1.7 / ((cfg.danceSpeed || 1) * (0.65 + (cfg.intensity || 72) / 280));
+    charWrap.style.animationDuration = dur.toFixed(3) + 's';
+  }
+
+  function loadMascotConfig() {
+    fetch('/api/mascots')
+      .then(r => r.json())
+      .then(j => { if (j && j.characters && j.characters.djreptar) applyConfig(j.characters.djreptar); })
+      .catch(() => {});
+  }
+  loadMascotConfig();
+
+  function connect() {
+    try {
+      const ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws');
+      ws.onmessage = e => {
+        try {
+          const m = JSON.parse(e.data);
+          if (m.type === 'audio') {
+            audio = m;
+            if (m.beat) beatDecay = 1;
+          } else if (m.type === 'mascots' && m.characters && m.characters.djreptar) {
+            applyConfig(m.characters.djreptar);
+          }
+        } catch {}
+      };
+      ws.onclose = () => setTimeout(connect, 1800);
+    } catch {}
+  }
+  connect();
+
+  setInterval(() => {
+    tick += 0.24 * (cfg.danceSpeed || 1);
+    beatDecay = Math.max(0, beatDecay - 0.14);
+    const intensity = (cfg.intensity ?? 72) / 100;
+    const rawLevel = Math.max(0, Math.min(1, audio.level || 0));
+    const rawBass = Math.max(0, Math.min(1, audio.bass || rawLevel));
+    // Gentle idle demo wave if silent so overlay still feels alive
+    const idle = 0.28 + 0.16 * Math.sin(tick * 0.9);
+    const energy = Math.max(idle * intensity, Math.min(1.2, rawLevel * 0.85 + rawBass * 0.35 + beatDecay * 0.4));
+
+    document.body.style.setProperty('--level', energy.toFixed(3));
+    document.body.style.setProperty('--beat', beatDecay.toFixed(3));
+    stage.style.transform = 'scale(' + (1 + energy * intensity * 0.014).toFixed(4) + ')';
+
+    // Animate flanking EQ bars (mirrored inward for balanced studio look)
+    for (let i = 0; i < barsL.length; i++) {
+      const waveL = 0.5 + 0.5 * Math.sin(tick * 1.4 + i * 0.65);
+      const waveR = 0.5 + 0.5 * Math.cos(tick * 1.35 + i * 0.62);
+      const taper = 0.55 + 0.45 * (i / (barsL.length - 1));
+      const hL = Math.max(24, Math.min(100, (26 + (0.35 + energy * 0.95) * 68 * waveL * taper)));
+      const hR = Math.max(24, Math.min(100, (26 + (0.35 + energy * 0.95) * 68 * waveR * (1.35 - taper * 0.35))));
+      barsL[i].style.height = hL.toFixed(1) + '%';
+      barsR[i].style.height = hR.toFixed(1) + '%';
+    }
+
+    // Animate center mixer VU meters (bottom-up: index 7 is bottom, 0 is peak)
+    const litL = Math.round(Math.min(8, Math.max(1, (energy * 0.95 + 0.12 * Math.sin(tick * 1.7)) * 8)));
+    const litR = Math.round(Math.min(8, Math.max(1, (energy * 0.95 + 0.12 * Math.cos(tick * 1.6)) * 8)));
+    for (let s = 0; s < 8; s++) {
+      const rank = 8 - s; // 8 at top, 1 at bottom
+      vuSegs[0][s].setAttribute('opacity', rank <= litL ? '0.95' : '0.16');
+      vuSegs[1][s].setAttribute('opacity', rank <= litR ? '0.95' : '0.16');
+    }
+
+    // Pulse performance pads on beats
+    pads.forEach((p, idx) => {
+      const active = beatDecay > 0.35 || ((Math.floor(tick * 1.5) % 4) === idx);
+      p.setAttribute('opacity', active ? '1' : '0.42');
+    });
+  }, 75);
+})();
+</script>
+<script src="/lib/bgs-fonts.js"></script>
+<script>
+(function () {
+  function go() {
+    if (!window.BGS_FONTS) return;
+    if (new URLSearchParams(location.search).has('font')) return BGS_FONTS.apply();
+    fetch('/api/config')
+      .then(function (r) { return r.json(); })
+      .then(function (c) {
+        window.BGS = window.BGS || {};
+        BGS.defaults = (c && c.overlay) || {};
+        BGS_FONTS.apply();
+      })
+      .catch(function () {});
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go);
+  else go();
+})();
+</script>
+</body>
+</html>

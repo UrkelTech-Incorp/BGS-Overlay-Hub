@@ -7,7 +7,7 @@ const { createHub, OVERLAYS, VERSION } = require('../src/hub');
 
 test('Reptar character studio adds two independent overlays without changing the 39-overlay gallery', async () => {
   assert.equal(OVERLAYS.length, 39);
-  assert.equal(VERSION, '1.6.4');
+  assert.equal(VERSION, '1.6.5');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bgs-reptar-'));
   const root = path.join(__dirname, '..');
   const config = path.join(dir, 'config.json');
@@ -22,6 +22,9 @@ test('Reptar character studio adds two independent overlays without changing the
       assert.match(await r.text(), /role="img"/);
     }
     assert.equal((await fetch(base + '/mascots')).status, 200);
+    const mascotImg = await fetch(base + '/mascots/dj-reptar-mascot.png');
+    assert.equal(mascotImg.status, 200);
+    assert.equal(mascotImg.headers.get('content-type'), 'image/png');
     let r = await fetch(base + '/api/mascots');
     let data = await r.json();
     assert.ok(data.characters.djreptar && data.characters.rugratsreptar);
