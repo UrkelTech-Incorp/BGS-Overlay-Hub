@@ -35,6 +35,8 @@ html.reduced .holo-art{animation:none}
   <div class="artist mq-box" id="artist"></div>
   <div class="dp-tm"><span id="cur"></span><div class="bar"><i id="sc"></i></div><span id="dur"></span></div></div>
 </div></div>
+<script src="/lib/human-motion-settings.js"></script>
+<script src="/lib/neon-burst.js"></script>
 <script src="/lib/hub.js"></script><script src="/lib/bgs-fonts.js"></script><script src="/lib/fx.js"></script>
 <script>
 const $=BGS.$;BGS.bindProgress({scale:$('sc'),cur:$('cur'),dur:$('dur')});
@@ -48,6 +50,7 @@ BGS.start();
 import { THREE, makeGL, ADD, palette, POINT_FRAG, damp } from '/lib/depth3d.js';
 import { loadAssets, Dancer, Player, hash, music } from '/lib/neon-dance.js';
 window.__fxReady = false;
+window.BGSNeonBurst?.install({ stage: document.getElementById('stage') });
 const G = makeGL(document.getElementById('gl'), 620, 420, { fov: 34 });
 const A = await loadAssets();
 const HU = { uTime: { value: 0 }, uFlick: { value: 1 }, uBeat: { value: 0 }, uGlitch: { value: 0 }, uC: { value: new THREE.Color('#00e5ff') }, uC2: { value: new THREE.Color('#ff2bd6') } };
@@ -97,8 +100,9 @@ uniform float uTime,uPx; uniform vec3 uC; varying vec3 vC; varying float vA;
 void main(){ vec3 p=position; p.y=mod(p.y+uTime*.35,2.4); vC=uC*1.4; vA=.5*(1.-p.y/2.4);
  vec4 mv=modelViewMatrix*vec4(p,1.); gl_Position=projectionMatrix*mv; gl_PointSize=2.2*uPx*(4.5/-mv.z); }` })));
 const CLIPS = ['groove', 'bounce', 'twist', 'whirl', 'patch', 'lambada'];
+const HM = window.BGSHumanMotion || { dance: 'auto' };
 const pl = new Player(A, 1); let order = CLIPS.slice(), idx = -1, glitch = 0, flickT = 0;
-const next = (f) => { idx = (idx + 1) % order.length; pl.play({ clip: order[idx], map: [{ src: 0 }] }, f); };
+const next = (f) => { idx = (idx + 1) % order.length; const clip = HM.dance !== 'auto' && CLIPS.includes(HM.dance) ? HM.dance : order[idx]; pl.play({ clip, map: [{ src: 0 }] }, f); };
 let lastKey = null; next(0.01);
 let hx = 0, hz = 0, beat = 0;
 BGS.onFrame((dtMs) => {

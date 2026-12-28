@@ -35,6 +35,8 @@
   </div>
  </div>
 </div></div>
+<script src="/lib/human-motion-settings.js"></script>
+<script src="/lib/neon-burst.js"></script>
 <script src="/lib/hub.js"></script><script src="/lib/bgs-fonts.js"></script>
 <script>
 const $=BGS.$;BGS.bindProgress({fill:$('fill'),cur:$('cur'),dur:$('dur')});
@@ -49,6 +51,8 @@ BGS.start();
 import { loadAssets, Dancer, Player, Stage, Reveal, hash, music, glowSprite, neonize, THREE } from '/lib/neon-dance.js';
 const GOLD = '#ffc21a';
 // routines: real salsa partner work (two dancers captured together) and in-unison grooves holding hands
+const HM = window.BGSHumanMotion || { dance: 'auto' };
+window.BGSNeonBurst?.install({ stage: document.getElementById('stage') });
 const ROUTINES = [
   { clip: 'salsa1', pair: true }, { clip: 'groove' }, { clip: 'salsa2', pair: true }, { clip: 'bounce' }, { clip: 'salsa3', pair: true }, { clip: 'twist' },
 ];
@@ -75,7 +79,7 @@ const spec = (r) => r.pair ? { clip: r.clip, map: [{ src: 0 }, { src: 1 }], pair
 function next(fade) { idx = (idx + 1) % order.length; P.play(spec(order[idx]), fade); }
 window.__danceTrack = (t, first) => {
   const h = hash(t.key || t.title || ''); const k = h % ROUTINES.length;
-  order = ROUTINES.slice(k).concat(ROUTINES.slice(0, k)); idx = -1;
+  order = HM.dance !== 'auto' && ROUTINES.some((r) => r.clip === HM.dance) ? ROUTINES.filter((r) => r.clip === HM.dance) : ROUTINES.slice(k).concat(ROUTINES.slice(0, k)); idx = -1;
   next(first ? 0.01 : 0.7); reveal.start(first ? 0.15 : 0.25); burst = 0;
 };
 if (BGS.track) window.__danceTrack(BGS.track, true); else next(0.01);
