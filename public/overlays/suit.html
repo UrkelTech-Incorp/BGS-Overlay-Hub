@@ -47,6 +47,7 @@ import { loadAssets, Dancer, Player, Stage, Reveal, hash, music } from '/lib/neo
 const ORANGE = '#ff7a18';
 const LEAD_CLIPS = ['groove', 'bounce', 'twist', 'whirl', 'patch', 'lambada'];
 const BACK_CLIPS = ['bounce', 'groove', 'patch', 'twist'];
+const HM = window.BGSHumanMotion || { dance: 'auto' };
 const A = await loadAssets();
 const st = new Stage(document.getElementById('gl'), { width: 470, height: 400, fov: 26, cam: [0, 1.2, 5.9], look: [0, 0.8, -0.4], dpr: BGS.p('dpr', 1.5), bloom: Number(BGS.p('bloom', 0.7)) });
 const outline = () => (BGS.pal && BGS.pal.c1) || '#7ad8ff';
@@ -59,7 +60,7 @@ const reveal = new Reveal([lead, ...backs]);
 let order = LEAD_CLIPS.slice(), idx = 0;
 function next(fade) {
   idx = (idx + 1) % order.length;
-  const c = order[idx], b = BACK_CLIPS[(idx + 1) % BACK_CLIPS.length];
+  const c = HM.dance !== 'auto' && LEAD_CLIPS.includes(HM.dance) ? HM.dance : order[idx], b = BACK_CLIPS[(idx + 1) % BACK_CLIPS.length];
   pl.play({ clip: c, map: [{ src: 0 }] }, fade);
   pb[0].play({ clip: b, map: [{ src: 0, mirror: true, dx: -1.12, dz: -1.7 }] }, fade);
   pb[1].play({ clip: b, map: [{ src: 0, dx: 1.12, dz: -1.7, dt: 6 }] }, fade);
