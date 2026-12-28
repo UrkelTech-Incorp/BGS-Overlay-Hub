@@ -45,8 +45,11 @@
     const referenceMode = sequence === 'reference';
     stage.classList.toggle('bgs-reference-mode', referenceMode);
     if (referenceMode) {
+      video.addEventListener('error', () => {
+        stage.dataset.bgsVideoMissing = 'true';
+        stage.classList.remove('bgs-reference-mode');
+      });
       video.play().catch(() => { /* browser source may require a user gesture */ });
-      video.addEventListener('error', () => { stage.dataset.bgsVideoMissing = 'true'; });
     }
     let t = 0, last = 0, raf = 0;
     const particles = Array.from({ length: 42 }, (_, i) => ({
