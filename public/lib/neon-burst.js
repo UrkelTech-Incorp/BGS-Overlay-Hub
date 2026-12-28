@@ -18,7 +18,8 @@
     const fx = document.createElement('canvas');
     fx.className = 'bgs-neon-burst';
     stage.insertBefore(video, stage.firstChild);
-    stage.insertBefore(fx, gl || stage.firstChild);
+    const rootLayer = (gl && gl.parentElement) || stage;
+    rootLayer.insertBefore(fx, gl || rootLayer.firstChild);
     const ctx = fx.getContext('2d', { alpha: true });
     const resize = () => {
       const w = Number(stage.dataset.w) || stage.clientWidth || 800;
