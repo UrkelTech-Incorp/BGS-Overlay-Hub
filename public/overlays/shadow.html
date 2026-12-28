@@ -56,6 +56,8 @@ const G = makeGL(document.getElementById('gl'), 840, 340, { fov: 28 });
 const A = await loadAssets();
 const ink = new THREE.MeshBasicMaterial({ color: 0x000000 });
 const SETS = [['groove', 'twist', 'bounce'], ['bounce', 'patch', 'groove'], ['twist', 'groove', 'patch'], ['patch', 'bounce', 'twist'], ['whirl', 'lambada', 'whirl']];
+const HM = window.BGSHumanMotion || { dance: 'auto' };
+const SHADOW_CLIPS = ['groove', 'bounce', 'twist', 'whirl', 'patch', 'lambada'];
 const crew = [[-1.75, -0.35, 0.95], [0, 0.25, 1.0], [1.75, -0.55, 0.97]].map(([x, z, s], i) => {
   const d = new Dancer(A, { hat: i === 1 ? 'fedora' : 'cowboy' });
   const hide = new Set(['core', 'halo', 'coreS', 'haloS'].map((k) => d.mats[k]).filter(Boolean));
@@ -68,7 +70,7 @@ const play = (c, f) => c.pl.play({ clip: set[(step + c.i) % set.length], map: [{
 BGS.onFrame((dtMs) => {
   const dt = Math.min(0.05, dtMs / 1000), m = music(BGS), t = BGS.clock;
   const key = BGS.track && BGS.track.key;
-  if (key !== lastKey) { set = SETS[hash(key || '') % SETS.length]; step = 0; crew.forEach((c) => play(c, lastKey === undefined ? 0.01 : 0.5)); lastKey = key; }
+  if (key !== lastKey) { const chosen = HM.dance !== 'auto' && SHADOW_CLIPS.includes(HM.dance) ? HM.dance : null; set = chosen ? [chosen, chosen, chosen] : SETS[hash(key || '') % SETS.length]; step = 0; crew.forEach((c) => play(c, lastKey === undefined ? 0.01 : 0.5)); lastKey = key; }
   if (!m.playing) m.bpm *= 0.5;
   for (const c of crew) {
     c.pl.update(dt * (BGS.reduced ? 0.6 : 1), m, () => { if (c.i === 1) step++; play(c, 0.6); });
