@@ -78,3 +78,19 @@ The selected stage mode must not change the overlay's output dimensions or break
 - No remote model/script dependency is introduced.
 - Transparent OBS output remains available in every appearance preset.
 - Automated tests cover defaults, invalid settings, and paired choreography safety.
+
+## Initial per-overlay URL controls
+
+The shared settings helper is loaded only by the four flagship overlays. These query parameters are local to each OBS browser source:
+
+- `appearance=photo-holo` (default) or `appearance=stylized`
+- `dance=auto` (default) or a supported recorded clip name
+- `stage=transparent` (default), `stage=3d`, or `stage=hybrid`
+
+Examples:
+- `/overlay/suit?appearance=stylized&dance=twist`
+- `/overlay/duo?dance=salsa2`
+- `/overlay/hologram?dance=lambada`
+- `/overlay/shadow?dance=groove`
+
+The first implementation slice wires explicit dance selection into all four existing playback paths while retaining their current automatic routines by default. The appearance and stage values are now validated and exposed as document-level settings; their renderer/material and environment behavior remains a subsequent implementation milestone, not yet claimed as complete.
