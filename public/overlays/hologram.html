@@ -36,6 +36,7 @@ html.reduced .holo-art{animation:none}
   <div class="dp-tm"><span id="cur"></span><div class="bar"><i id="sc"></i></div><span id="dur"></span></div></div>
 </div></div>
 <script src="/lib/human-motion-settings.js"></script>
+<script src="/lib/neon-burst.js"></script>
 <script src="/lib/hub.js"></script><script src="/lib/bgs-fonts.js"></script><script src="/lib/fx.js"></script>
 <script>
 const $=BGS.$;BGS.bindProgress({scale:$('sc'),cur:$('cur'),dur:$('dur')});
@@ -49,6 +50,7 @@ BGS.start();
 import { THREE, makeGL, ADD, palette, POINT_FRAG, damp } from '/lib/depth3d.js';
 import { loadAssets, Dancer, Player, hash, music } from '/lib/neon-dance.js';
 window.__fxReady = false;
+window.BGSNeonBurst?.install({ stage: document.getElementById('stage') });
 const G = makeGL(document.getElementById('gl'), 620, 420, { fov: 34 });
 const A = await loadAssets();
 const HU = { uTime: { value: 0 }, uFlick: { value: 1 }, uBeat: { value: 0 }, uGlitch: { value: 0 }, uC: { value: new THREE.Color('#00e5ff') }, uC2: { value: new THREE.Color('#ff2bd6') } };
