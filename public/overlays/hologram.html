@@ -98,8 +98,9 @@ uniform float uTime,uPx; uniform vec3 uC; varying vec3 vC; varying float vA;
 void main(){ vec3 p=position; p.y=mod(p.y+uTime*.35,2.4); vC=uC*1.4; vA=.5*(1.-p.y/2.4);
  vec4 mv=modelViewMatrix*vec4(p,1.); gl_Position=projectionMatrix*mv; gl_PointSize=2.2*uPx*(4.5/-mv.z); }` })));
 const CLIPS = ['groove', 'bounce', 'twist', 'whirl', 'patch', 'lambada'];
+const HM = window.BGSHumanMotion || { dance: 'auto' };
 const pl = new Player(A, 1); let order = CLIPS.slice(), idx = -1, glitch = 0, flickT = 0;
-const next = (f) => { idx = (idx + 1) % order.length; pl.play({ clip: order[idx], map: [{ src: 0 }] }, f); };
+const next = (f) => { idx = (idx + 1) % order.length; const clip = HM.dance !== 'auto' && CLIPS.includes(HM.dance) ? HM.dance : order[idx]; pl.play({ clip, map: [{ src: 0 }] }, f); };
 let lastKey = null; next(0.01);
 let hx = 0, hz = 0, beat = 0;
 BGS.onFrame((dtMs) => {
