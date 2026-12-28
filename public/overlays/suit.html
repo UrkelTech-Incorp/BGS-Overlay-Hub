@@ -32,6 +32,7 @@
  </div>
 </div></div>
 <script src="/lib/human-motion-settings.js"></script>
+<script src="/lib/neon-burst.js"></script>
 <script src="/lib/hub.js"></script><script src="/lib/bgs-fonts.js"></script>
 <script>
 const $=BGS.$;BGS.bindProgress({fill:$('fill'),cur:$('cur'),dur:$('dur')});
@@ -48,6 +49,7 @@ const ORANGE = '#ff7a18';
 const LEAD_CLIPS = ['groove', 'bounce', 'twist', 'whirl', 'patch', 'lambada'];
 const BACK_CLIPS = ['bounce', 'groove', 'patch', 'twist'];
 const HM = window.BGSHumanMotion || { dance: 'auto' };
+window.BGSNeonBurst?.install({ stage: document.getElementById('stage') });
 const A = await loadAssets();
 const st = new Stage(document.getElementById('gl'), { width: 470, height: 400, fov: 26, cam: [0, 1.2, 5.9], look: [0, 0.8, -0.4], dpr: BGS.p('dpr', 1.5), bloom: Number(BGS.p('bloom', 0.7)) });
 const outline = () => (BGS.pal && BGS.pal.c1) || '#7ad8ff';
